@@ -1,12 +1,12 @@
 ---
 title: "GPT Image 2.5"
 api: "POST /v1/images/generations"
-description: "OpenAI GPT Image 2.5 图像生成，提供 Flare 与 Sunburst 两个版本，统一以高质量档位出图。"
+description: "OpenAI GPT Image 2.5 图像生成，提供 Flare 与 Sunburst 两个版本，可通过 quality 选择输出质量。"
 ---
 
 - 异步接口：提交后立即返回 `task_id`，再调用 [查询图片任务](/api-reference/images/task-status) 获取结果。
-- 请求参数与 [GPT Image 2](/api-reference/images/gpt-image-2) 一致，只需更换 `model`。
-- 按张计费，单价由分辨率档位决定，见 [模型价格](https://nodylink.com/pricing)。任务失败自动退款。
+- 请求参数与 [GPT Image 2](/api-reference/images/gpt-image-2) 一致，只需更换 `model`，并可额外传入 `quality`。
+- 按张计费，单价由分辨率档位和 `quality` 决定，见 [模型价格](https://nodylink.com/pricing)。任务失败自动退款。
 
 ## 模型选择
 
@@ -14,10 +14,6 @@ description: "OpenAI GPT Image 2.5 图像生成，提供 Flare 与 Sunburst 两�
 | - | - | - |
 | `gpt-image-2.5-flare` | 生成速度快 | 社媒内容、商品图、快速原型、大批量生成 |
 | `gpt-image-2.5-sunburst` | 编辑精度优先 | 投放级创意、成品级商品图、多轮精细编辑 |
-
-<Note>
-  GPT Image 2.5 由平台统一以高质量档位生成，无需传 `quality`，传入的值可能被覆盖。
-</Note>
 
 <RequestExample>
 ```bash cURL
@@ -28,7 +24,8 @@ curl https://api.nodylink.com/v1/images/generations \
     "model": "gpt-image-2.5-flare",
     "prompt": "未来感城市中的空中花园，清晨薄雾，建筑摄影",
     "size": "16:9",
-    "resolution": "2k"
+    "resolution": "2k",
+    "quality": "high"
   }'
 ```
 
@@ -48,6 +45,7 @@ submit = requests.post(
         "prompt": "未来感城市中的空中花园，清晨薄雾，建筑摄影",
         "size": "16:9",
         "resolution": "2k",
+        "quality": "high",
     },
 ).json()
 task_id = submit["task_id"]
@@ -78,6 +76,7 @@ const submit = await fetch(`${BASE}/v1/images/generations`, {
     prompt: "未来感城市中的空中花园，清晨薄雾，建筑摄影",
     size: "16:9",
     resolution: "2k",
+    quality: "high",
   }),
 }).then((r) => r.json());
 
@@ -142,6 +141,10 @@ while (true) {
   分辨率档位：`1k`、`2k` 或 `4k`，大小写均可。
 </ParamField>
 
+<ParamField body="quality" type="string">
+  输出质量：`low`、`medium`、`high`、`xhigh` 或 `max`，大小写均可。与 `resolution` 一起决定单价。
+</ParamField>
+
 <ParamField body="image_urls" type="string[]">
   参考图列表，传入后为图生图 / 参考图编辑模式。每项可以是公网图片 URL 或 `data:image/png;base64,...` 格式的 Data URL。
 </ParamField>
@@ -173,7 +176,8 @@ while (true) {
   "model": "gpt-image-2.5-flare",
   "prompt": "极简风格的产品发布会主视觉",
   "size": "16:9",
-  "resolution": "2k"
+  "resolution": "2k",
+  "quality": "high"
 }
 ```
 
