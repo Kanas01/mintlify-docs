@@ -1,25 +1,16 @@
 ---
 title: "Seedance 2.5 Full"
-api: "POST /v2/videos/generations"
-description: "Doubao Seedance 2.5 全分辨率视频生成：480p / 720p / 1080p，支持样片模式。请求体与火山方舟官方一致，并提供火山方舟原生路径。"
+api: "POST /api/v3/contents/generations/tasks"
+description: "Doubao Seedance 2.5 全分辨率视频生成：480p / 720p / 1080p，支持样片模式。接口路径、请求体和响应格式与火山方舟官方一致。"
 ---
 
 <p style={{ color: "red" }}>请注意：如果Seedance生成请求中未创建素材，后台将为其自动创建素材再提交任务。因此若无需素材管理则生成请求中直接传公网URL即可。</p>
 
-- 请求体与 [火山方舟视频生成 API](https://www.volcengine.com/docs/82379/1520757) 官方格式一致。素材上限、时长和任务类型与 [Seedance 2.5](/api-reference/videos/seedance/seedance-2-5) 相同，并开放全部输出分辨率。
+- 接口路径、请求体和响应格式与 [火山方舟视频生成 API](https://www.volcengine.com/docs/82379/1520757) 官方一致，提交、轮询和结果响应原样透传。已经接入火山方舟的代码，把 Base URL 换成 `https://api.nodylink.com/api/v3`、API Key 换成 NodyLink 密钥即可使用。
+- 素材上限、时长和任务类型与 [Seedance 2.5](/api-reference/videos/seedance/seedance-2-5) 相同，并开放全部输出分辨率。
 - 支持样片模式：先用 480p 低成本出一段样片，确认画面、运镜、动作和对提示词的理解后，再基于这段样片出 1080p 正式片。正式片和样片画面基本一致。
-- 异步接口：提交后立即返回任务 `id`，再调用 [查询视频任务](/api-reference/videos/task-status) 获取结果。
-- 两条接口路径可选，请求体和计费相同，区别见 [接口路径](#接口路径)。
+- 异步接口：提交后立即返回 `cgt-` 开头的任务 `id`，再调用 `GET /api/v3/contents/generations/tasks/{id}` 获取结果，见 [查询任务](#查询任务)。
 - 计费与时长、分辨率、是否包含参考视频相关，见 [模型价格](https://nodylink.com/pricing)。任务成功后按上游返回的 `usage.total_tokens` 结算，任务失败自动退款。
-
-## 接口路径
-
-| 路径 | 提交 | 查询 | 任务 ID | 响应格式 |
-| - | - | - | - | - |
-| NodyLink 统一路径 | `POST /v2/videos/generations` | `GET /v2/videos/generations/{task_id}` | `task_` 开头 | NodyLink 统一任务格式，上游结果在 `data.task` 中 |
-| 火山方舟原生路径 | `POST /api/v3/contents/generations/tasks` | `GET /api/v3/contents/generations/tasks/{task_id}` | `cgt-` 开头 | 火山方舟官方格式，提交、轮询和结果响应原样透传 |
-
-用哪条路径提交，就用哪条路径查询。已经接入火山方舟的代码，把 Base URL 换成 `https://api.nodylink.com/api/v3`、API Key 换成 NodyLink 密钥即可使用原生路径，示例见 [火山方舟原生路径](#火山方舟原生路径)。
 
 ## 模型
 
@@ -53,7 +44,7 @@ description: "Doubao Seedance 2.5 全分辨率视频生成：480p / 720p / 1080p
 
 <RequestExample>
 ```bash cURL
-curl https://api.nodylink.com/v2/videos/generations \
+curl https://api.nodylink.com/api/v3/contents/generations/tasks \
   -H "Authorization: Bearer sk-你的密钥" \
   -H "Content-Type: application/json" \
   -d '{
@@ -73,11 +64,11 @@ import time
 import requests
 
 API_KEY = "sk-你的密钥"
-BASE = "https://api.nodylink.com"
+BASE = "https://api.nodylink.com/api/v3/contents/generations/tasks"
 headers = {"Authorization": f"Bearer {API_KEY}"}
 
 submit = requests.post(
-    f"{BASE}/v2/videos/generations",
+    BASE,
     headers=headers,
     json={
         "model": "Doubao-Seedance-2.5-full",
@@ -92,33 +83,25 @@ submit = requests.post(
 ).json()
 task_id = submit["id"]
 
-
-def video_url(data):
-    task = data.get("task") or {}
-    if task.get("outputs"):
-        return task["outputs"][0]
-    return (data.get("content") or {}).get("video_url")
-
-
 while True:
-    task = requests.get(f"{BASE}/v2/videos/generations/{task_id}", headers=headers).json()
-    if task["status"] == "SUCCESS":
-        print(video_url(task["data"]))
+    task = requests.get(f"{BASE}/{task_id}", headers=headers).json()
+    if task["status"] == "succeeded":
+        print(task["content"]["video_url"])
         break
-    if task["status"] == "FAILURE":
-        raise RuntimeError(task["fail_reason"])
+    if task["status"] in ("failed", "expired"):
+        raise RuntimeError(task.get("error"))
     time.sleep(10)
 ```
 
 ```javascript Node.js
 const API_KEY = "sk-你的密钥";
-const BASE = "https://api.nodylink.com";
+const BASE = "https://api.nodylink.com/api/v3/contents/generations/tasks";
 const headers = {
   Authorization: `Bearer ${API_KEY}`,
   "Content-Type": "application/json",
 };
 
-const submit = await fetch(`${BASE}/v2/videos/generations`, {
+const submit = await fetch(BASE, {
   method: "POST",
   headers,
   body: JSON.stringify({
@@ -133,16 +116,15 @@ const submit = await fetch(`${BASE}/v2/videos/generations`, {
   }),
 }).then((r) => r.json());
 
-const videoUrl = (data) => data?.task?.outputs?.[0] ?? data?.content?.video_url;
-
 while (true) {
-  const task = await fetch(`${BASE}/v2/videos/generations/${submit.id}`, { headers })
-    .then((r) => r.json());
-  if (task.status === "SUCCESS") {
-    console.log(videoUrl(task.data));
+  const task = await fetch(`${BASE}/${submit.id}`, { headers }).then((r) => r.json());
+  if (task.status === "succeeded") {
+    console.log(task.content.video_url);
     break;
   }
-  if (task.status === "FAILURE") throw new Error(task.fail_reason);
+  if (task.status === "failed" || task.status === "expired") {
+    throw new Error(JSON.stringify(task.error));
+  }
   await new Promise((r) => setTimeout(r, 10000));
 }
 ```
@@ -150,15 +132,7 @@ while (true) {
 
 <ResponseExample>
 ```json 200
-{
-  "id": "task_01M5XZ9J4M6N8P0Q2R4S6T8V9W0",
-  "task_id": "task_01M5XZ9J4M6N8P0Q2R4S6T8V9W0",
-  "object": "video",
-  "model": "Doubao-Seedance-2.5-full",
-  "status": "queued",
-  "progress": 0,
-  "created_at": 1792000000
-}
+{"id": "cgt-20261116150645-rezac"}
 ```
 
 ```json 400
@@ -204,7 +178,7 @@ while (true) {
       固定为 `draft_task`。
     </ParamField>
     <ParamField body="draft_task.id" type="string" required>
-      样片的 `data.task.id`，`cgt-` 开头。填外层 `task_id`（如 `task_01M...`）会返回 400。见 [样片模式](#样片模式)。
+      样片任务的 `id`，`cgt-` 开头。见 [样片模式](#样片模式)。
     </ParamField>
   </Expandable>
 </ParamField>
@@ -280,7 +254,7 @@ while (true) {
 正常提交，加 `"draft": true`，`resolution` 必须是 `480p`（其他分辨率返回 400）：
 
 ```bash
-curl https://api.nodylink.com/v2/videos/generations \
+curl https://api.nodylink.com/api/v3/contents/generations/tasks \
   -H "Authorization: Bearer sk-你的密钥" \
   -H "Content-Type: application/json" \
   -d '{
@@ -295,30 +269,14 @@ curl https://api.nodylink.com/v2/videos/generations \
   }'
 ```
 
-样片生成完成（查询结果 `status` 为 `SUCCESS`）后，记下 `data.task.id`（`cgt-` 开头的样片号），第 2 步要用。这时 `data.task.draft` 为 `true`。
-
-```json
-{
-  "task_id": "task_01M5XZAK5M7N9P1Q3R5S7T9V0W1X",
-  "status": "SUCCESS",
-  "data": {
-    "task": {
-      "id": "cgt-20261008150427-s4l8g",
-      "draft": true,
-      "resolution": "480p"
-    }
-  }
-}
-```
-
-上例里第 2 步要填的是 `cgt-20261008150427-s4l8g`，不是外层 `task_id`。
+提交响应里的 `id` 就是样片号，例如 `{"id": "cgt-20261008150427-s4l8g"}`。[查询](#查询任务) 到 `status` 为 `succeeded` 后，响应里 `draft` 为 `true`，再进行第 2 步。
 
 ### 第 2 步：用样片出正式片
 
 `content` 里只放一个 `draft_task`，`resolution` 填 `1080p`：
 
 ```bash
-curl https://api.nodylink.com/v2/videos/generations \
+curl https://api.nodylink.com/api/v3/contents/generations/tasks \
   -H "Authorization: Bearer sk-你的密钥" \
   -H "Content-Type: application/json" \
   -d '{
@@ -337,38 +295,10 @@ curl https://api.nodylink.com/v2/videos/generations \
 | 可以重新指定 | `watermark`、`return_last_frame`、`output_format`、`callback_url`、`execution_expires_after` |
 
 <Warning>
-  `draft_task.id` 填样片的 `data.task.id`（`cgt-…`），不是外层 `task_id`（例如 `task_01M5XZAK5M7N9P1Q3R5S7T9V0W1X`）。填 `task_id` 会返回 400。
-
-  样片必须已经完成（`status` 为 `SUCCESS`）。样片号自创建起 7 天内有效。
+  样片必须已经完成（`status` 为 `succeeded`）。样片号自创建起 7 天内有效。
 </Warning>
 
 ## 提交响应
-
-统一路径 `/v2/videos/generations` 与 [Seedance 2.0](/api-reference/videos/seedance/seedance-2-0) 相同：返回 `object` 为 `video`、`status` 为 `queued` 的任务对象，用其中的 `id` 查询结果。
-
-火山方舟原生路径的提交响应见下一节。
-
-## 火山方舟原生路径
-
-请求体、参数、素材限制和计费与统一路径完全相同，只是路径和响应格式不同：提交、轮询和结果响应都是火山方舟官方格式，原样透传。唯一的改动是 `model` 字段会回显为火山方舟官方模型名，见 [回显的模型名](#回显的模型名)。
-
-### 提交
-
-```bash
-curl https://api.nodylink.com/api/v3/contents/generations/tasks \
-  -H "Authorization: Bearer sk-你的密钥" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "Doubao-Seedance-2.5-full",
-    "content": [
-      {"type": "text", "text": "第一视角穿越雨后的霓虹街道，镜头稳定前行"}
-    ],
-    "resolution": "720p",
-    "ratio": "16:9",
-    "duration": 6,
-    "return_last_frame": true
-  }'
-```
 
 提交成功返回 HTTP 200，响应体只有上游任务 `id`，没有 `status` 和 `model`：
 
@@ -376,9 +306,11 @@ curl https://api.nodylink.com/api/v3/contents/generations/tasks \
 {"id": "cgt-20261116150645-rezac"}
 ```
 
-用这个 `cgt-` 开头的 `id` 查询任务。样片转正式片时，`draft_task.id` 也直接填这个值。
+<ResponseField name="id" type="string">
+  任务 ID，`cgt-` 开头。用于 [查询任务](#查询任务)，样片转正式片时也填在 `draft_task.id` 中。
+</ResponseField>
 
-### 查询
+## 查询任务
 
 ```bash
 curl https://api.nodylink.com/api/v3/contents/generations/tasks/cgt-20261116150645-rezac \
@@ -461,15 +393,15 @@ curl https://api.nodylink.com/api/v3/contents/generations/tasks/cgt-202611161506
   `video_url` 和 `last_frame_url` 是带签名的临时链接（`X-Tos-Expires=86400`），24 小时后失效，拿到后请及时下载转存。
 </Warning>
 
-### 回显的模型名
+## 回显的模型名
 
-原生路径的响应里，`model` 回显火山方舟官方模型名，不是请求时的模型 ID：
+响应里的 `model` 回显火山方舟官方模型名，不是请求时的模型 ID：
 
 | 请求的模型 ID | 响应中的 `model` |
 | - | - |
 | `Doubao-Seedance-2.5-full` | `doubao-seedance-2-5-260628` |
 
-### 错误响应
+## 错误响应
 
 | 场景 | HTTP | 响应 |
 | - | - | - |

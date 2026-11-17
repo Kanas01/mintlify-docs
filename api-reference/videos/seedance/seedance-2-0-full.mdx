@@ -1,15 +1,16 @@
 ---
 title: "Seedance 2.0 Full"
-api: "POST /v2/videos/generations"
-description: "Doubao Seedance 2.0 全分辨率视频生成。标准版支持 480p / 720p / 1080p / 4k，fast 与 mini 支持 480p / 720p。"
+api: "POST /api/v3/contents/generations/tasks"
+description: "Doubao Seedance 2.0 全分辨率视频生成。标准版支持 480p / 720p / 1080p / 4k，fast 与 mini 支持 480p / 720p。接口路径、请求体和响应格式与火山方舟官方一致。"
 ---
 
 <p style={{ color: "red" }}>请注意：如果Seedance生成请求中未创建素材，后台将为其自动创建素材再提交任务。因此若无需素材管理则生成请求中直接传公网URL即可。</p>
 
-- 请求体与 [火山方舟视频生成 API](https://www.volcengine.com/docs/82379/1520757) 官方格式一致：文本、图片、视频、音频都放在 `content` 数组中，用 `role` 区分用途。素材角色和参数限制与 [Seedance 2.0](/api-reference/videos/seedance/seedance-2-0) 相同，并开放对应版本的全部输出分辨率。
+- 接口路径、请求体和响应格式与 [火山方舟视频生成 API](https://www.volcengine.com/docs/82379/1520757) 官方一致，提交、轮询和结果响应原样透传。已经接入火山方舟的代码，把 Base URL 换成 `https://api.nodylink.com/api/v3`、API Key 换成 NodyLink 密钥即可使用。
+- 文本、图片、视频、音频都放在 `content` 数组中，用 `role` 区分用途。素材角色和参数限制与 [Seedance 2.0](/api-reference/videos/seedance/seedance-2-0) 相同，并开放对应版本的全部输出分辨率。
 - 样片模式请使用 [Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full)。
-- 异步接口：提交后立即返回任务 `id`，再调用 [查询视频任务](/api-reference/videos/task-status) 获取结果。
-- 计费与时长、分辨率、是否包含参考视频相关，见 [模型价格](https://nodylink.com/pricing)。任务失败自动退款。
+- 异步接口：提交后立即返回 `cgt-` 开头的任务 `id`，再调用 `GET /api/v3/contents/generations/tasks/{id}` 获取结果，见 [查询任务](#查询任务)。
+- 计费与时长、分辨率、是否包含参考视频相关，见 [模型价格](https://nodylink.com/pricing)。任务成功后按上游返回的 `usage.total_tokens` 结算，任务失败自动退款。
 
 ## 模型
 
@@ -47,7 +48,7 @@ description: "Doubao Seedance 2.0 全分辨率视频生成。标准版支持 480
 
 <RequestExample>
 ```bash cURL
-curl https://api.nodylink.com/v2/videos/generations \
+curl https://api.nodylink.com/api/v3/contents/generations/tasks \
   -H "Authorization: Bearer sk-你的密钥" \
   -H "Content-Type: application/json" \
   -d '{
@@ -67,15 +68,17 @@ import time
 import requests
 
 API_KEY = "sk-你的密钥"
-BASE = "https://api.nodylink.com"
+BASE = "https://api.nodylink.com/api/v3/contents/generations/tasks"
 headers = {"Authorization": f"Bearer {API_KEY}"}
 
 submit = requests.post(
-    f"{BASE}/v2/videos/generations",
+    BASE,
     headers=headers,
     json={
         "model": "Doubao-Seedance-2.0-full",
-        "content": [{"type": "text", "text": "小猫对着镜头打哈欠，午后阳光，浅景深"}],
+        "content": [
+            {"type": "text", "text": "小猫对着镜头打哈欠，午后阳光，浅景深"},
+        ],
         "resolution": "1080p",
         "ratio": "16:9",
         "duration": 5,
@@ -84,38 +87,32 @@ submit = requests.post(
 ).json()
 task_id = submit["id"]
 
-
-def video_url(data):
-    task = data.get("task") or {}
-    if task.get("outputs"):
-        return task["outputs"][0]
-    return (data.get("content") or {}).get("video_url")
-
-
 while True:
-    task = requests.get(f"{BASE}/v2/videos/generations/{task_id}", headers=headers).json()
-    if task["status"] == "SUCCESS":
-        print(video_url(task["data"]))
+    task = requests.get(f"{BASE}/{task_id}", headers=headers).json()
+    if task["status"] == "succeeded":
+        print(task["content"]["video_url"])
         break
-    if task["status"] == "FAILURE":
-        raise RuntimeError(task["fail_reason"])
+    if task["status"] in ("failed", "expired"):
+        raise RuntimeError(task.get("error"))
     time.sleep(10)
 ```
 
 ```javascript Node.js
 const API_KEY = "sk-你的密钥";
-const BASE = "https://api.nodylink.com";
+const BASE = "https://api.nodylink.com/api/v3/contents/generations/tasks";
 const headers = {
   Authorization: `Bearer ${API_KEY}`,
   "Content-Type": "application/json",
 };
 
-const submit = await fetch(`${BASE}/v2/videos/generations`, {
+const submit = await fetch(BASE, {
   method: "POST",
   headers,
   body: JSON.stringify({
     model: "Doubao-Seedance-2.0-full",
-    content: [{ type: "text", text: "小猫对着镜头打哈欠，午后阳光，浅景深" }],
+    content: [
+      { type: "text", text: "小猫对着镜头打哈欠，午后阳光，浅景深" },
+    ],
     resolution: "1080p",
     ratio: "16:9",
     duration: 5,
@@ -123,16 +120,15 @@ const submit = await fetch(`${BASE}/v2/videos/generations`, {
   }),
 }).then((r) => r.json());
 
-const videoUrl = (data) => data?.task?.outputs?.[0] ?? data?.content?.video_url;
-
 while (true) {
-  const task = await fetch(`${BASE}/v2/videos/generations/${submit.id}`, { headers })
-    .then((r) => r.json());
-  if (task.status === "SUCCESS") {
-    console.log(videoUrl(task.data));
+  const task = await fetch(`${BASE}/${submit.id}`, { headers }).then((r) => r.json());
+  if (task.status === "succeeded") {
+    console.log(task.content.video_url);
     break;
   }
-  if (task.status === "FAILURE") throw new Error(task.fail_reason);
+  if (task.status === "failed" || task.status === "expired") {
+    throw new Error(JSON.stringify(task.error));
+  }
   await new Promise((r) => setTimeout(r, 10000));
 }
 ```
@@ -140,15 +136,7 @@ while (true) {
 
 <ResponseExample>
 ```json 200
-{
-  "id": "task_01M5XWYVFZC183T1ZJWR5N6XJK",
-  "task_id": "task_01M5XWYVFZC183T1ZJWR5N6XJK",
-  "object": "video",
-  "model": "Doubao-Seedance-2.0-full",
-  "status": "queued",
-  "progress": 0,
-  "created_at": 1792000000
-}
+{"id": "cgt-20261116150645-rezac"}
 ```
 
 ```json 400
@@ -158,7 +146,6 @@ while (true) {
   "data": null
 }
 ```
-
 </ResponseExample>
 
 ## 鉴权
@@ -264,39 +251,109 @@ while (true) {
   - 真人人脸作为参考素材时可能会被上游内容审核拦截。
 </Warning>
 
-<Note>
-  提交阶段的错误返回 `{"code": "...", "message": "...", "data": null}` 结构。HTTP 状态码为 429 时，`message` 为「当前分组上游负载已饱和，请稍后再试」，请退避后重试。
-</Note>
-
 ## 提交响应
 
+提交成功返回 HTTP 200，响应体只有上游任务 `id`，没有 `status` 和 `model`：
+
+```json
+{"id": "cgt-20261116150645-rezac"}
+```
+
 <ResponseField name="id" type="string">
-  任务 ID，用于 [查询视频任务](/api-reference/videos/task-status)。
+  任务 ID，`cgt-` 开头。用于 [查询任务](#查询任务)。
 </ResponseField>
 
-<ResponseField name="task_id" type="string">
-  与 `id` 相同，为兼容旧接口保留。
-</ResponseField>
+## 查询任务
 
-<ResponseField name="object" type="string">
-  固定为 `video`。
-</ResponseField>
+```bash
+curl https://api.nodylink.com/api/v3/contents/generations/tasks/cgt-20261116150645-rezac \
+  -H "Authorization: Bearer sk-你的密钥"
+```
 
-<ResponseField name="model" type="string">
-  请求的模型 ID。
-</ResponseField>
+先判断 `status`，再取 `content.video_url`。任务进行中时响应里没有 `content` 和 `usage`，也没有 `ratio`、`resolution`、`duration`、`framespersecond`、`seed`。
 
-<ResponseField name="status" type="string">
-  固定为 `queued`。
-</ResponseField>
+<CodeGroup>
+```json 进行中
+{
+  "created_at": 1794812806,
+  "execution_expires_after": 172800,
+  "generate_audio": true,
+  "id": "cgt-20261116150645-rezac",
+  "model": "doubao-seedance-2-0-260128",
+  "output_format": "mp4",
+  "priority": 0,
+  "service_tier": "default",
+  "status": "running",
+  "updated_at": 1794812806
+}
+```
 
-<ResponseField name="progress" type="integer">
-  固定为 `0`。
-</ResponseField>
+```json 成功
+{
+  "content": {
+    "last_frame_url": "https://ark-acg-cn-beijing.tos-cn-beijing.volces.com/.../cgt-20261116150645-rezac.jpeg?X-Tos-Expires=86400&...",
+    "video_url": "https://ark-acg-cn-beijing.tos-cn-beijing.volces.com/.../cgt-20261116150645-rezac.mp4?X-Tos-Expires=86400&..."
+  },
+  "created_at": 1794812806,
+  "duration": 6,
+  "execution_expires_after": 172800,
+  "framespersecond": 24,
+  "generate_audio": true,
+  "id": "cgt-20261116150645-rezac",
+  "model": "doubao-seedance-2-0-260128",
+  "output_format": "mp4",
+  "priority": 0,
+  "ratio": "16:9",
+  "resolution": "720p",
+  "seed": 76361,
+  "service_tier": "default",
+  "status": "succeeded",
+  "updated_at": 1794812977,
+  "usage": {"completion_tokens": 130500, "total_tokens": 130500}
+}
+```
 
-<ResponseField name="created_at" type="integer">
-  提交时间，Unix 时间戳（秒）。
-</ResponseField>
+```json 失败（示意）
+{
+  "id": "cgt-20261116150645-rezac",
+  "model": "doubao-seedance-2-0-260128",
+  "status": "failed",
+  "error": {
+    "code": "OutputVideoSensitiveContentDetected",
+    "message": "The request failed because the output video may contain sensitive information."
+  },
+  "created_at": 1794812806,
+  "updated_at": 1794812900
+}
+```
+</CodeGroup>
+
+| 字段 | 进行中 | 成功 | 说明 |
+| - | - | - | - |
+| `id` | 有 | 有 | 上游任务号，`cgt-` 开头 |
+| `model` | 有 | 有 | 火山方舟官方模型名，不是请求时的模型 ID |
+| `status` | 有 | 有 | `queued`、`running`、`succeeded`、`failed` 或 `expired` |
+| `created_at` / `updated_at` | 有 | 有 | Unix 时间戳（秒）。两者之差约等于生成耗时 |
+| `content.video_url` | 无 | 有 | 视频链接，24 小时内有效 |
+| `content.last_frame_url` | 无 | 条件 | 尾帧图片，请求时设置了 `return_last_frame: true` 才有 |
+| `usage.total_tokens` | 无 | 有 | token 用量，按此结算费用 |
+| `ratio` / `resolution` / `duration` / `framespersecond` / `seed` | 无 | 有 | 实际生效值。`ratio` 传 `adaptive` 时回显实际比例，例如 `323:178` |
+| `error` | 无 | 无 | 仅 `failed` 时有，含 `code` 和 `message`，费用自动退回 |
+
+<Warning>
+  `video_url` 和 `last_frame_url` 是带签名的临时链接（`X-Tos-Expires=86400`），24 小时后失效，拿到后请及时下载转存。
+</Warning>
+
+## 错误响应
+
+| 场景 | HTTP | 响应 |
+| - | - | - |
+| 提交参数错误，例如素材 URL 无效 | `400` | `{"code": "...", "message": "...", "data": null}`，不会创建任务，不扣费 |
+| 上游负载饱和 | `429` | `message` 为「当前分组上游负载已饱和，请稍后再试」，请退避后重试 |
+| 查询的任务不存在或不属于当前账户 | `400` | `{"code": "task_not_exist", "message": "task_not_exist", "data": null}` |
+| API Key 无效 | `401` | NodyLink 统一错误格式 |
+
+提交阶段的错误使用 NodyLink 统一错误格式，不是火山方舟的 `{"error": {...}}` 格式。
 
 ## 使用示例
 
