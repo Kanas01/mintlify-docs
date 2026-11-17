@@ -9,6 +9,7 @@ description: "查询 Seedance、Wan、MiniMax、Nodydance 视频生成任务的�
 - 视频生成通常需要 1～10 分钟，建议每 10 秒左右查询一次。
 - 只能查询当前账户提交的任务。
 - 视频链接可能会过期，拿到后请及时下载转存。
+- 通过火山方舟原生路径 `POST /api/v3/contents/generations/tasks` 提交的任务，请用 [火山方舟原生路径查询](#火山方舟原生路径查询)，不要用本接口。
 
 <RequestExample>
 ```bash cURL
@@ -231,9 +232,24 @@ function extractResult(data) {
 ```
 </CodeGroup>
 
+## 火山方舟原生路径查询
+
+[Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full#火山方舟原生路径) 通过 `POST /api/v3/contents/generations/tasks` 提交的任务，用同一前缀查询：
+
+```bash
+curl https://api.nodylink.com/api/v3/contents/generations/tasks/cgt-20261116150645-rezac   -H "Authorization: Bearer sk-你的密钥"
+```
+
+- 路径参数 `task_id` 是提交响应里的 `id`，`cgt-` 开头。
+- 响应是火山方舟官方任务格式，原样透传，没有外层 `task_id`、`status`、`data` 包装。状态在顶层 `status`：`queued`、`running`、`succeeded`、`failed`、`expired`。
+- 成功后视频链接在 `content.video_url`，尾帧在 `content.last_frame_url`，token 用量在 `usage.total_tokens`。进行中时没有 `content` 和 `usage`，请先判断 `status`。
+- 完整的进行中、成功、失败响应和字段说明见 [Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full#查询)。上方 `extract_result` 也能从这种响应中取出链接，把整个响应体当作 `data` 传入即可。
+
 ## 错误响应
 
 | 状态码 | 说明 |
 | - | - |
 | `400` | 任务不存在，或不属于当前账户，响应为 `{"code": "task_not_exist", "message": "task_not_exist", "data": null}` |
 | `401` | API Key 无效 |
+
+两种查询路径的错误响应格式相同。

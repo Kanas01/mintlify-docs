@@ -1,7 +1,7 @@
 ---
 title: "Seedance 2.5 Full"
 api: "POST /v2/videos/generations"
-description: "Doubao Seedance 2.5 全分辨率视频生成：480p / 720p / 1080p，支持样片模式。请求体与火山方舟官方一致。"
+description: "Doubao Seedance 2.5 全分辨率视频生成：480p / 720p / 1080p，支持样片模式。请求体与火山方舟官方一致，并提供火山方舟原生路径。"
 ---
 
 <p style={{ color: "red" }}>请注意：如果Seedance生成请求中未创建素材，后台将为其自动创建素材再提交任务。因此若无需素材管理则生成请求中直接传公网URL即可。</p>
@@ -9,7 +9,17 @@ description: "Doubao Seedance 2.5 全分辨率视频生成：480p / 720p / 1080p
 - 请求体与 [火山方舟视频生成 API](https://www.volcengine.com/docs/82379/1520757) 官方格式一致。素材上限、时长和任务类型与 [Seedance 2.5](/api-reference/videos/seedance/seedance-2-5) 相同，并开放全部输出分辨率。
 - 支持样片模式：先用 480p 低成本出一段样片，确认画面、运镜、动作和对提示词的理解后，再基于这段样片出 1080p 正式片。正式片和样片画面基本一致。
 - 异步接口：提交后立即返回任务 `id`，再调用 [查询视频任务](/api-reference/videos/task-status) 获取结果。
-- 计费与时长、分辨率、是否包含参考视频相关，见 [模型价格](https://nodylink.com/pricing)。任务失败自动退款。
+- 两条接口路径可选，请求体和计费相同，区别见 [接口路径](#接口路径)。
+- 计费与时长、分辨率、是否包含参考视频相关，见 [模型价格](https://nodylink.com/pricing)。任务成功后按上游返回的 `usage.total_tokens` 结算，任务失败自动退款。
+
+## 接口路径
+
+| 路径 | 提交 | 查询 | 任务 ID | 响应格式 |
+| - | - | - | - | - |
+| NodyLink 统一路径 | `POST /v2/videos/generations` | `GET /v2/videos/generations/{task_id}` | `task_` 开头 | NodyLink 统一任务格式，上游结果在 `data.task` 中 |
+| 火山方舟原生路径 | `POST /api/v3/contents/generations/tasks` | `GET /api/v3/contents/generations/tasks/{task_id}` | `cgt-` 开头 | 火山方舟官方格式，提交、轮询和结果响应原样透传 |
+
+用哪条路径提交，就用哪条路径查询。已经接入火山方舟的代码，把 Base URL 换成 `https://api.nodylink.com/api/v3`、API Key 换成 NodyLink 密钥即可使用原生路径，示例见 [火山方舟原生路径](#火山方舟原生路径)。
 
 ## 模型
 
@@ -334,7 +344,141 @@ curl https://api.nodylink.com/v2/videos/generations \
 
 ## 提交响应
 
-与 [Seedance 2.0](/api-reference/videos/seedance/seedance-2-0) 相同：返回 `object` 为 `video`、`status` 为 `queued` 的任务对象，用其中的 `id` 查询结果。
+统一路径 `/v2/videos/generations` 与 [Seedance 2.0](/api-reference/videos/seedance/seedance-2-0) 相同：返回 `object` 为 `video`、`status` 为 `queued` 的任务对象，用其中的 `id` 查询结果。
+
+火山方舟原生路径的提交响应见下一节。
+
+## 火山方舟原生路径
+
+请求体、参数、素材限制和计费与统一路径完全相同，只是路径和响应格式不同：提交、轮询和结果响应都是火山方舟官方格式，原样透传。唯一的改动是 `model` 字段会回显为火山方舟官方模型名，见 [回显的模型名](#回显的模型名)。
+
+### 提交
+
+```bash
+curl https://api.nodylink.com/api/v3/contents/generations/tasks \
+  -H "Authorization: Bearer sk-你的密钥" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "Doubao-Seedance-2.5-full",
+    "content": [
+      {"type": "text", "text": "第一视角穿越雨后的霓虹街道，镜头稳定前行"}
+    ],
+    "resolution": "720p",
+    "ratio": "16:9",
+    "duration": 6,
+    "return_last_frame": true
+  }'
+```
+
+提交成功返回 HTTP 200，响应体只有上游任务 `id`，没有 `status` 和 `model`：
+
+```json
+{"id": "cgt-20261116150645-rezac"}
+```
+
+用这个 `cgt-` 开头的 `id` 查询任务。样片转正式片时，`draft_task.id` 也直接填这个值。
+
+### 查询
+
+```bash
+curl https://api.nodylink.com/api/v3/contents/generations/tasks/cgt-20261116150645-rezac \
+  -H "Authorization: Bearer sk-你的密钥"
+```
+
+先判断 `status`，再取 `content.video_url`。任务进行中时响应里没有 `content` 和 `usage`，也没有 `ratio`、`resolution`、`duration`、`framespersecond`、`seed`。
+
+<CodeGroup>
+```json 进行中
+{
+  "created_at": 1794812806,
+  "draft": false,
+  "execution_expires_after": 172800,
+  "generate_audio": true,
+  "id": "cgt-20261116150645-rezac",
+  "model": "doubao-seedance-2-5-260628",
+  "output_format": "mp4",
+  "priority": 0,
+  "service_tier": "default",
+  "status": "running",
+  "updated_at": 1794812806
+}
+```
+
+```json 成功
+{
+  "content": {
+    "last_frame_url": "https://ark-acg-cn-beijing.tos-cn-beijing.volces.com/.../cgt-20261116150645-rezac.jpeg?X-Tos-Expires=86400&...",
+    "video_url": "https://ark-acg-cn-beijing.tos-cn-beijing.volces.com/.../cgt-20261116150645-rezac.mp4?X-Tos-Expires=86400&..."
+  },
+  "created_at": 1794812806,
+  "draft": false,
+  "duration": 6,
+  "execution_expires_after": 172800,
+  "framespersecond": 24,
+  "generate_audio": true,
+  "id": "cgt-20261116150645-rezac",
+  "model": "doubao-seedance-2-5-260628",
+  "output_format": "mp4",
+  "priority": 0,
+  "ratio": "16:9",
+  "resolution": "720p",
+  "seed": 76361,
+  "service_tier": "default",
+  "status": "succeeded",
+  "updated_at": 1794812977,
+  "usage": {"completion_tokens": 130500, "total_tokens": 130500}
+}
+```
+
+```json 失败（示意）
+{
+  "id": "cgt-20261116150645-rezac",
+  "model": "doubao-seedance-2-5-260628",
+  "status": "failed",
+  "error": {
+    "code": "OutputVideoSensitiveContentDetected",
+    "message": "The request failed because the output video may contain sensitive information."
+  },
+  "created_at": 1794812806,
+  "updated_at": 1794812900
+}
+```
+</CodeGroup>
+
+| 字段 | 进行中 | 成功 | 说明 |
+| - | - | - | - |
+| `id` | 有 | 有 | 上游任务号，`cgt-` 开头 |
+| `model` | 有 | 有 | 火山方舟官方模型名，见 [回显的模型名](#回显的模型名) |
+| `status` | 有 | 有 | `queued`、`running`、`succeeded`、`failed` 或 `expired` |
+| `created_at` / `updated_at` | 有 | 有 | Unix 时间戳（秒）。两者之差约等于生成耗时 |
+| `content.video_url` | 无 | 有 | 视频链接，24 小时内有效 |
+| `content.last_frame_url` | 无 | 条件 | 尾帧图片，请求时设置了 `return_last_frame: true` 才有 |
+| `usage.total_tokens` | 无 | 有 | token 用量，按此结算费用 |
+| `ratio` / `resolution` / `duration` / `framespersecond` / `seed` | 无 | 有 | 实际生效值。`ratio` 传 `adaptive` 时回显实际比例，例如 `323:178` |
+| `error` | 无 | 无 | 仅 `failed` 时有，含 `code` 和 `message`，费用自动退回 |
+
+<Warning>
+  `video_url` 和 `last_frame_url` 是带签名的临时链接（`X-Tos-Expires=86400`），24 小时后失效，拿到后请及时下载转存。
+</Warning>
+
+### 回显的模型名
+
+原生路径的响应里，`model` 回显火山方舟官方模型名，不是请求时的模型 ID：
+
+| 请求的模型 ID | 响应中的 `model` |
+| - | - |
+| `Doubao-Seedance-2.5-full` | `doubao-seedance-2-5-260628` |
+
+### 错误响应
+
+| 场景 | HTTP | 响应 |
+| - | - | - |
+| 提交参数错误，例如素材 URL 无效 | `400` | `{"code": "...", "message": "...", "data": null}`，不会创建任务，不扣费 |
+| 上游负载饱和 | `429` | `message` 为「当前分组上游负载已饱和，请稍后再试」，请退避后重试 |
+| 查询的任务不存在或不属于当前账户 | `400` | `{"code": "task_not_exist", "message": "task_not_exist", "data": null}` |
+| API Key 无效 | `401` | NodyLink 统一错误格式 |
+
+提交阶段的错误使用 NodyLink 统一错误格式，不是火山方舟的 `{"error": {...}}` 格式。
 
 ## 使用示例
 
