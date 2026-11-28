@@ -1,12 +1,12 @@
 ---
 title: "Nodydance 2.5"
 api: "POST /v2/videos/generations"
-description: "Nodydance 2.5 视频生成：BytePlus 原生，全分辨率生成 480p / 720p / 1080p。请求体使用火山方舟 content[] 格式，时长 4～30 秒，最多 30 张参考图、10 个参考视频、10 段参考音频。"
+description: "Nodydance 2.5 视频生成：全分辨率生成 480p / 720p / 1080p / 4k。请求体使用火山方舟 content[] 格式，时长 4～30 秒，最多 30 张参考图、10 个参考视频、10 段参考音频。"
 ---
 
 <p style={{ color: "red" }}>请注意：Nodydance 2.5 不支持 `duration` 为 `-1`（自动时长），也不支持 `ratio` 为 `adaptive`（自适应比例）。请显式传入 4～30 的整数时长和固定宽高比。</p>
 
-- BytePlus 原生渠道，全分辨率生成：`480p`、`720p`、`1080p` 都按目标分辨率直接生成，不经过超分。
+- 全分辨率生成：`480p`、`720p`、`1080p`、`4k` 都按目标分辨率直接生成，不经过超分。
 - 请求体使用 [火山方舟视频生成 API](https://www.volcengine.com/docs/82379/1520757) 的 `content[]` 格式，与 [Seedance 2.5](/api-reference/videos/seedance/seedance-2-5) 写法一致。
 - 异步接口：提交后立即返回任务 `id`，再调用 [查询视频任务](/api-reference/videos/task-status) 获取结果。成片链接在 `data.task.outputs[0]`。
 - 按秒计费，单价与分辨率、是否包含参考视频相关，见 [模型价格](https://nodylink.com/pricing)。任务失败自动退款。
@@ -15,7 +15,7 @@ description: "Nodydance 2.5 视频生成：BytePlus 原生，全分辨率生成 
 
 | 模型 ID | 说明 | 分辨率 |
 | - | - | - |
-| `nodydance-2.5` | BytePlus 原生，全分辨率生成。支持文生视频和图片、视频、音频多模态参考 | 480p / 720p / 1080p |
+| `nodydance-2.5` | 全分辨率生成。支持文生视频和图片、视频、音频多模态参考 | 480p / 720p / 1080p / 4k |
 
 可用模型以 [模型广场](https://nodylink.com/market) 为准。
 
@@ -156,7 +156,7 @@ while (true) {
 </ParamField>
 
 <ParamField body="resolution" type="string">
-  输出分辨率：`480p`、`720p` 或 `1080p`，按目标分辨率直接生成。
+  输出分辨率：`480p`、`720p`、`1080p` 或 `4k`，按目标分辨率直接生成。
 </ParamField>
 
 <ParamField body="ratio" type="string">
