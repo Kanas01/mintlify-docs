@@ -1,7 +1,7 @@
 ---
 title: "Nodydance 2.5"
 api: "POST /v2/videos/generations"
-description: "Nodydance 2.5 视频生成：全分辨率生成 480p / 720p / 1080p / 4k。请求体使用火山方舟 content[] 格式，时长 4～30 秒，最多 30 张参考图、10 个参考视频、10 段参考音频。"
+description: "Nodydance 2.5 视频生成：全分辨率生成 480p / 720p / 1080p / 4k。请求体使用火山方舟 content[] 格式，时长 4～30 秒，最多 30 张参考图、10 个参考视频、10 段参考音频。支持样片模式：先出 480p 样片，再转成 1080p / 4k 正式片。"
 ---
 
 <p style={{ color: "red" }}>请注意：Nodydance 2.5 不支持 `duration` 为 `-1`（自动时长），也不支持 `ratio` 为 `adaptive`（自适应比例）。请显式传入 4～30 的整数时长和固定宽高比。</p>
@@ -9,13 +9,14 @@ description: "Nodydance 2.5 视频生成：全分辨率生成 480p / 720p / 1080
 - 全分辨率生成：`480p`、`720p`、`1080p`、`4k` 都按目标分辨率直接生成，不经过超分。
 - 请求体使用 [火山方舟视频生成 API](https://www.volcengine.com/docs/82379/1520757) 的 `content[]` 格式，与 [Seedance 2.5](/api-reference/videos/seedance/seedance-2-5) 写法一致。
 - 异步接口：提交后立即返回任务 `id`，再调用 [查询视频任务](/api-reference/videos/task-status) 获取结果。成片链接在 `data.task.outputs[0]`。
+- 支持样片模式：先用 480p 低成本出一段样片，确认效果后再转成 1080p 或 4k 正式片。正式片保留样片的内容、时长和比例。见 [样片模式](#样片模式)。
 - 按秒计费，单价与分辨率、是否包含参考视频相关，见 [模型价格](https://nodylink.com/pricing)。任务失败自动退款。
 
 ## 模型
 
 | 模型 ID | 说明 | 分辨率 |
 | - | - | - |
-| `nodydance-2.5` | 全分辨率生成。支持文生视频和图片、视频、音频多模态参考 | 480p / 720p / 1080p / 4k |
+| `nodydance-2.5` | 全分辨率生成。支持文生视频、图片 / 视频 / 音频多模态参考和样片模式 | 480p / 720p / 1080p / 4k |
 
 可用模型以 [模型广场](https://nodylink.com/market) 为准。
 
@@ -139,7 +140,7 @@ while (true) {
 </ParamField>
 
 <ParamField body="content" type="array" required>
-  输入内容数组，结构与火山方舟一致。
+  输入内容数组，结构与火山方舟一致。样片转正式片时，数组里只放一个 `draft_task`。
 
   <Expandable title="内容项与上限">
     | `type` | `role` | 上限 |
@@ -148,15 +149,25 @@ while (true) {
     | `image_url` | `reference_image` | 最多 30 张 |
     | `video_url` | `reference_video` | 最多 10 个 |
     | `audio_url` | `reference_audio` | 最多 10 段 |
+    | `draft_task` | 无 | 1 个，仅用于把样片转成正式片，不能和其他内容项一起传 |
 
     图片、视频、音频的 URL 分别放在 `image_url.url`、`video_url.url`、`audio_url.url` 中。在提示词中可以用「图片1」「视频1」「音频1」指代参考素材，序号按同类素材在数组中的顺序从 1 开始。
 
     `role` 为 `first_frame` / `last_frame` 的图片也可以传入，但会和其他图片一起作为参考图提交（首帧在前、尾帧其次），不保证严格按首尾帧生成。
   </Expandable>
+
+  <Expandable title="draft_task">
+    <ParamField body="type" type="string" required>
+      固定为 `draft_task`。
+    </ParamField>
+    <ParamField body="draft_task.id" type="string" required>
+      样片任务的 `id`，即样片提交响应里的 `id`，`task_` 开头。见 [样片模式](#样片模式)。
+    </ParamField>
+  </Expandable>
 </ParamField>
 
-<ParamField body="resolution" type="string">
-  输出分辨率：`480p`、`720p`、`1080p` 或 `4k`，按目标分辨率直接生成。
+<ParamField body="resolution" type="string" default="720p">
+  输出分辨率：`480p`、`720p`、`1080p` 或 `4k`，按目标分辨率直接生成。样片模式另有限制，见 [样片模式](#样片模式)。
 </ParamField>
 
 <ParamField body="ratio" type="string">
@@ -164,12 +175,83 @@ while (true) {
 </ParamField>
 
 <ParamField body="duration" type="integer">
-  视频时长（秒）：`4`～`30` 的整数。**不支持 `-1`**（自动时长）。
+  视频时长（秒）：`4`～`30` 的整数，默认 `5`。**不支持 `-1`**（自动时长）。
+</ParamField>
+
+<ParamField body="draft" type="boolean" default="false">
+  是否生成样片。`true` 时 `resolution` 必须显式填 `480p`，未填或填其他分辨率返回 400。
 </ParamField>
 
 ## 素材要求
 
 所有素材都需要是公网可访问的 HTTP(S) URL，不支持 base64，也不支持 `asset://` 素材引用。
+
+## 样片模式
+
+适合要反复尝试的镜头：先用 480p 出样片，不满意的直接丢掉，只把选中的那一条转成 1080p 或 4k 正式片。正式片保留样片的内容、时长和比例，生成同一片段的高清版本。
+
+普通 480p 任务不能当作样片，创建时要带 `"draft": true`。
+
+### 第 1 步：出样片
+
+正常提交，加 `"draft": true`，`resolution` 必须是 `480p`：
+
+```bash
+curl https://api.nodylink.com/v2/videos/generations \
+  -H "Authorization: Bearer sk-你的密钥" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "nodydance-2.5",
+    "content": [
+      {"type": "text", "text": "电影感产品展示，干净背景，真实光影，镜头缓慢推进"}
+    ],
+    "draft": true,
+    "resolution": "480p",
+    "duration": 5,
+    "ratio": "16:9"
+  }'
+```
+
+提交响应里的 `id` 就是样片号，例如 `task_01M8NCV3E72D4F5B5ZGV8KBN8V`。[查询](/api-reference/videos/task-status) 到 `status` 为 `SUCCESS` 后，查看样片，再进行第 2 步。
+
+### 第 2 步：用样片出正式片
+
+`content` 里只放一个 `draft_task`，`id` 填样片号，`resolution` 填 `1080p` 或 `4k`：
+
+```bash
+curl https://api.nodylink.com/v2/videos/generations \
+  -H "Authorization: Bearer sk-你的密钥" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "nodydance-2.5",
+    "content": [
+      {"type": "draft_task", "draft_task": {"id": "task_01M8NCV3E72D4F5B5ZGV8KBN8V"}}
+    ],
+    "resolution": "1080p"
+  }'
+```
+
+接口返回一个新的任务 `id`，按 [查询结果](#查询结果) 获取正式片。
+
+| 规则 | 字段 |
+| - | - |
+| 从样片继承，不要再传 | 提示词和参考素材、`duration`、`ratio` |
+| 固定 | `model` 为 `nodydance-2.5`；`resolution` 为 `1080p` 或 `4k`（不支持 `720p`）；不传 `draft` |
+
+### 计费
+
+样片和正式片分两次计费，总费用为两次之和：
+
+- 样片按 480p 单价 × 样片秒数计费。
+- 正式片按目标分辨率单价 × **样片秒数** 计费。
+- 样片带参考视频时，两步都按对应分辨率的「含参考视频」单价计费。
+
+<Warning>
+  - 样片必须已经成功（`status` 为 `SUCCESS`），且是同一账号下用 `nodydance-2.5` 生成的样片。
+  - 每条样片只能成功转正一次。转成 1080p 后，不能再把同一条样片转成 4k，请确认目标清晰度后再提交。
+  - 样片转换有效期最长约 7 天，请及时转正。下载的样片文件不能代替样片号。
+  - 请求超时或查询暂时失败时，先继续查询已有任务，不要重复提交。
+</Warning>
 
 ## 提交响应
 
