@@ -1,7 +1,7 @@
 ---
 title: "查询视频任务"
 api: "GET /v2/videos/generations/{task_id}"
-description: "查询 Seedance、Wan、MiniMax、Nodydance 视频生成任务的状态和结果。"
+description: "查询 Doubao Seedance、Dreamina Seedance、Wan、MiniMax、Nodydance 视频生成任务的状态和结果。"
 ---
 
 视频生成接口提交后返回任务 `id`，用本接口轮询任务状态。任务成功后，视频链接在 `data` 中。
@@ -183,7 +183,7 @@ console.log(await resp.json());
 
   | 位置 | 适用 | 说明 |
   | - | - | - |
-  | `data.task.id` | Seedance | 上游任务号，`cgt-` 开头。[Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full) 样片转正式片时，`draft_task.id` 填这个值，不要填外层 `task_id` |
+  | `data.task.id` | Seedance | 上游任务号，`cgt-` 开头。[Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full) 和 [Dreamina Seedance](/api-reference/videos/dreamina/dreamina-seedance) 样片转正式片时，`draft_task.id` 填这个值，不要填外层 `task_id` |
   | `data.task.outputs[0]` | Seedance | Seedance格式，火山引擎原生链接 |
   | `data.task.usage` | Seedance | token 用量 |
   | `data.task.last_frame_url` | Seedance | 尾帧图片，请求时设置了 `return_last_frame` 才有 |
@@ -234,7 +234,7 @@ function extractResult(data) {
 
 ## 火山方舟原生路径查询
 
-[Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full#火山方舟原生路径) 通过 `POST /api/v3/contents/generations/tasks` 提交的任务，用同一前缀查询：
+[Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full#查询任务) 通过 `POST /api/v3/contents/generations/tasks` 提交的任务，用同一前缀查询：
 
 ```bash
 curl https://api.nodylink.com/api/v3/contents/generations/tasks/cgt-20261116150645-rezac   -H "Authorization: Bearer sk-你的密钥"
@@ -243,7 +243,7 @@ curl https://api.nodylink.com/api/v3/contents/generations/tasks/cgt-202611161506
 - 路径参数 `task_id` 是提交响应里的 `id`，`cgt-` 开头。
 - 响应是火山方舟官方任务格式，原样透传，没有外层 `task_id`、`status`、`data` 包装。状态在顶层 `status`：`queued`、`running`、`succeeded`、`failed`、`expired`。
 - 成功后视频链接在 `content.video_url`，尾帧在 `content.last_frame_url`，token 用量在 `usage.total_tokens`。进行中时没有 `content` 和 `usage`，请先判断 `status`。
-- 完整的进行中、成功、失败响应和字段说明见 [Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full#查询)。上方 `extract_result` 也能从这种响应中取出链接，把整个响应体当作 `data` 传入即可。
+- 完整的进行中、成功、失败响应和字段说明见 [Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full#查询任务)。上方 `extract_result` 也能从这种响应中取出链接，把整个响应体当作 `data` 传入即可。
 
 ## 错误响应
 

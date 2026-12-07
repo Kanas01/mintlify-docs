@@ -74,6 +74,13 @@
                 ]
               },
               {
+                "group": "Dreamina Seedance",
+                "icon": "video",
+                "pages": [
+                  "api-reference/videos/dreamina/dreamina-seedance"
+                ]
+              },
+              {
                 "group": "Doubao Seedance 素材",
                 "icon": "folder-open",
                 "pages": [
@@ -128,6 +135,14 @@
     {
       "source": "/api-reference/videos/seedance/asset-create",
       "destination": "/api-reference/videos/seedance-asset/v1"
+    },
+    {
+      "source": "/api-reference/videos/dreamina/seedance-2-5-full",
+      "destination": "/api-reference/videos/dreamina/dreamina-seedance"
+    },
+    {
+      "source": "/api-reference/videos/dreamina/seedance-2-0-full",
+      "destination": "/api-reference/videos/dreamina/dreamina-seedance"
     }
   ],
   "navbar": {
