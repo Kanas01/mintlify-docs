@@ -363,3 +363,14 @@ curl "https://api.nodylink.com/v2/videos/generations/$TASK_ID" \
 要获取成片时长，请读取 `usage.output_video_duration`。如果请求包含参考视频，`usage.duration` 还计入 `usage.input_video_duration`。`usage.SR` 表示分辨率档位，`usage.ratio` 是实际宽高比，`usage.fps` 是帧率，默认 24 fps。
 
 若百炼直接拒绝请求，错误码和说明位于顶层 `code` 和 `message`。网关鉴权、额度或任务归属校验失败的处理方式见 [错误码](/errors)。
+
+## 按秒计费
+
+HappyWan 和 HappyWan Prime 的输入视频、输出视频可以有不同的每秒单价。任务成功后，两项费用相加。具体单价以所用模型、分组和规格的价格表为准。
+
+| 计费项 | 计费秒数 |
+| --- | --- |
+| 输出视频 | 指定时长时，使用请求的 `parameters.duration`。省略或传 `-1` 时，使用结果中的 `usage.output_video_duration` |
+| 输入视频 | 使用结果中的 `usage.input_video_duration`，没有输入视频时为 0 |
+
+例如，请求生成 5 秒视频，结果中的 `usage.input_video_duration` 为 2.5 秒，费用为 **5 × 输出秒价 + 2.5 × 输入秒价**。`usage.duration` 已包含输入时长，不能再加一次输入时长。
