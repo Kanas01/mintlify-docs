@@ -84,7 +84,7 @@ description: "创建 API Key，配置 Base URL，完成第一次调用。"
 
 ## 生成图片和视频
 
-图像和视频生成都是异步任务：提交后立即拿到任务 ID，再轮询查询接口获取结果。
+图像和视频生成都是异步任务。提交后保存任务 ID，再轮询查询接口获取结果。
 
 <CodeGroup>
 ```bash 图片
@@ -99,7 +99,7 @@ curl https://api.nodylink.com/v1/images/tasks/<task_id> \
   -H "Authorization: Bearer $NODYLINK_API_KEY"
 ```
 
-```bash 视频
+```bash Seedance
 # 1. 提交任务（请求体与火山方舟官方格式一致）
 curl https://api.nodylink.com/v2/videos/generations \
   -H "Authorization: Bearer $NODYLINK_API_KEY" \
@@ -115,6 +115,23 @@ curl https://api.nodylink.com/v2/videos/generations \
 curl https://api.nodylink.com/v2/videos/generations/<task_id> \
   -H "Authorization: Bearer $NODYLINK_API_KEY"
 ```
+
+```bash HappyWan
+# 1. 提交任务，保存响应中的 output.task_id
+curl https://api.nodylink.com/api/v1/services/aigc/video-generation/video-synthesis \
+  -H "Authorization: Bearer $NODYLINK_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "happywan",
+    "input": {"prompt": "一只纸船沿着雨后的石板街漂向桥洞，镜头贴近水面跟随。"},
+    "parameters": {"resolution": "720P", "duration": 5}
+  }'
+
+# 2. 填入任务 ID。output.task_status 为 SUCCEEDED 时读取 output.video_url
+TASK_ID="替换为上一步的任务 ID"
+curl "https://api.nodylink.com/api/v1/tasks/$TASK_ID" \
+  -H "Authorization: Bearer $NODYLINK_API_KEY"
+```
 </CodeGroup>
 
 ## 下一步
@@ -125,6 +142,9 @@ curl https://api.nodylink.com/v2/videos/generations/<task_id> \
   </Card>
   <Card title="视频生成" icon="video" href="/api-reference/videos/seedance/seedance-2-0">
     文生视频、首尾帧、多模态参考。
+  </Card>
+  <Card title="HappyWan" icon="video" href="/api-reference/videos/wan/happywan">
+    使用百炼原生格式生成、编辑或延长视频。
   </Card>
   <Card title="错误码" icon="triangle-exclamation" href="/errors">
     状态码含义与重试建议。

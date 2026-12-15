@@ -5,7 +5,7 @@ description: "HTTP 状态码、错误响应格式与重试建议。"
 
 ## 错误响应格式
 
-除异步任务提交失败外，所有接口的错误都使用 OpenAI 风格的错误体：
+大多数接口使用 OpenAI 风格的错误体。异步任务和原生透传接口的错误字段见下文。
 
 ```json
 {
@@ -30,7 +30,7 @@ description: "HTTP 状态码、错误响应格式与重试建议。"
 
 ### 异步任务提交错误
 
-图像和视频任务在提交阶段出错时，返回下面的结构：
+图像和视频任务在网关提交校验阶段出错时，常见的响应结构如下。
 
 ```json
 {
@@ -39,6 +39,14 @@ description: "HTTP 状态码、错误响应格式与重试建议。"
   "data": null
 }
 ```
+
+### HappyWan 错误
+
+[HappyWan](/api-reference/videos/wan/happywan#查询任务) 的 v2 和百炼原生路径使用相同的错误格式。
+
+- 百炼拒绝请求时，查看顶层 `code`、`message` 和 `request_id`。
+- 查询返回 HTTP 200 时，也要检查 `output.task_status`。若为 `FAILED`，错误详情在 `output.code` 和 `output.message`。
+- 若网关返回 `task_not_exist`，请确认使用了提交响应中的 `output.task_id` 和同一账户的密钥。
 
 ## HTTP 状态码
 
@@ -54,7 +62,7 @@ description: "HTTP 状态码、错误响应格式与重试建议。"
 | `503` | 暂无可用渠道 | 当前分组下该模型没有可用线路，或模型 ID 不存在 | 确认模型 ID，或稍后重试 |
 
 <Note>
-  网关会在多条上游线路之间自动重试 429 和 5xx 错误。只有所有线路都失败时，错误才会返回给调用方。
+  开启自动切换的线路会尝试在其他可用线路上重试 429 和 5xx 错误。HappyWan 直接返回百炼的错误。已有任务 ID 时，请用原 ID 重试查询，避免重复提交。
 </Note>
 
 ## 常见错误码

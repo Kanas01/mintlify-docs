@@ -90,6 +90,13 @@
                 ]
               },
               {
+                "group": "HappyWan",
+                "icon": "video",
+                "pages": [
+                  "api-reference/videos/wan/happywan"
+                ]
+              },
+              {
                 "group": "Wan",
                 "icon": "video",
                 "pages": [

@@ -1,12 +1,17 @@
 ---
 title: "查询视频任务"
 api: "GET /v2/videos/generations/{task_id}"
-description: "查询 Doubao Seedance、Dreamina Seedance、Wan、MiniMax、Nodydance 视频生成任务的状态和结果。"
+description: "查询 Doubao Seedance、Dreamina Seedance、HappyWan、Wan 3.0、MiniMax 和 Nodydance 视频任务的状态和结果。"
 ---
 
-视频生成接口提交后返回任务 `id`，用本接口轮询任务状态。任务成功后，视频链接在 `data` 中。
+用提交响应中的任务 ID 轮询生成进度。根据模型选择要读取的字段。
 
-- 视频生成通常需要 1～10 分钟，建议每 10 秒左右查询一次。
+| 模型 | 提交返回的任务 ID | 查询成功条件 | 视频链接 |
+| - | - | - | - |
+| [HappyWan](/api-reference/videos/wan/happywan)、HappyWan Prime | `output.task_id` | `output.task_status` 为 `SUCCEEDED` | `output.video_url` |
+| 其他使用 v2 通用格式的模型 | `id` | `status` 为 `SUCCESS` | 见下方 `data` 字段说明 |
+
+- 一般建议每 10 秒查询一次，HappyWan 建议每 15 秒查询一次。
 - 只能查询当前账户提交的任务。
 - 视频链接可能会过期，拿到后请及时下载转存。
 - 通过火山方舟原生路径 `POST /api/v3/contents/generations/tasks` 提交的任务，请用 [火山方舟原生路径查询](#火山方舟原生路径查询)，不要用本接口。
@@ -68,7 +73,33 @@ console.log(await resp.json());
 }
 ```
 
-```json 成功（Wan）
+```json 成功（HappyWan）
+{
+  "request_id": "8cd8f6ca1ed14ea2b0124060803a4df2",
+  "model": "happywan-prime",
+  "output": {
+    "task_id": "61edba40-7742-481d-92a4-2f7e63c787bd",
+    "task_status": "SUCCEEDED",
+    "submit_time": "2026-12-15 13:30:14.067",
+    "scheduled_time": "2026-12-15 13:30:14.159",
+    "end_time": "2026-12-15 13:34:30.222",
+    "orig_prompt": "清晨太阳刚刚升起，南瓜地里一颗挂着露珠的小南瓜缓缓裂开，从裂缝中透出金光。",
+    "video_url": "https://example.com/generated/pumpkin.mp4?Expires=1797399268&OSSAccessKeyId=REDACTED&Signature=REDACTED",
+    "output_format": "mp4"
+  },
+  "usage": {
+    "duration": 2.0,
+    "SR": 480,
+    "video_count": 1,
+    "output_video_duration": 2.0,
+    "input_video_duration": 0.0,
+    "fps": 24,
+    "ratio": "16:9"
+  }
+}
+```
+
+```json 成功（Wan 3.0）
 {
   "task_id": "task_01M5XZ1Q5N6K2P3R4S5T6V7W8X",
   "action": "textGenerate",
@@ -132,10 +163,28 @@ console.log(await resp.json());
 ## 路径参数
 
 <ParamField path="task_id" type="string" required>
-  视频生成接口返回的 `id`。
+  HappyWan 填提交响应中的 `output.task_id`。其他 v2 通用任务填 `id`。
 </ParamField>
 
-## 响应
+## HappyWan 查询
+
+使用提交任务的账户下的 API Key，任选以下一种路径查询。两种路径的响应格式相同。
+
+```bash
+TASK_ID="61edba40-7742-481d-92a4-2f7e63c787bd"
+# v2 路径
+curl "https://api.nodylink.com/v2/videos/generations/$TASK_ID" \
+  -H "Authorization: Bearer $NODYLINK_API_KEY"
+# 百炼原生路径
+curl "https://api.nodylink.com/api/v1/tasks/$TASK_ID" \
+  -H "Authorization: Bearer $NODYLINK_API_KEY"
+```
+
+看 `output.task_status` 判断进度。`PENDING` 或 `RUNNING` 时继续等待，`SUCCEEDED` 时读取 `output.video_url` 和可选的 `output.last_frame_url`。`FAILED` 时查看 `output.code` 和 `output.message`。`CANCELED` 或 `UNKNOWN` 时停止轮询。
+
+任务查询和视频下载链接的有效期均为 24 小时。详见 [HappyWan 查询示例](/api-reference/videos/wan/happywan#查询任务)。
+
+## v2 通用响应
 
 <ResponseField name="task_id" type="string">
   任务 ID。
@@ -191,7 +240,7 @@ console.log(await resp.json());
   | `data.task.duration` | Seedance | 实际时长（秒），部分线路在成功后返回 |
   | `data.task.ratio` | Seedance | 实际宽高比，例如 `16:9`，部分线路在成功后返回 |
   | `data.task.draft` | Seedance | 是否为样片。样片任务为 `true`，普通任务和正式片为 `false`。部分线路在成功后返回 |
-  | `data.result.videos[0].url[0]` | Wan、MiniMax H3 Comfy | 视频链接，多数其他模型使用这种格式 |
+  | `data.result.videos[0].url[0]` | Wan 3.0、MiniMax H3 Comfy | 视频链接，多数其他模型使用这种格式 |
   | `data.result_url` | Nodydance 2.5 | 视频链接 |
 
   建议按下方示例依次尝试，取第一个非空值。
@@ -199,34 +248,39 @@ console.log(await resp.json());
 
 ## 提取视频链接
 
+通用格式传入响应中的 `data`。HappyWan 和火山方舟原生格式传入整个查询响应。
+
 <CodeGroup>
 ```python Python
 def extract_result(data: dict) -> tuple[str | None, str | None]:
     """返回 (视频链接, 尾帧链接)"""
     if not data:
         return None, None
+    output = data.get("output") or {}
     task = data.get("task") or {}
     content = data.get("content") or {}
     videos = (data.get("result") or {}).get("videos") or [{}]
     video = (
-        (task.get("outputs") or [None])[0]
+        output.get("video_url")
+        or (task.get("outputs") or [None])[0]
         or content.get("video_url")
         or (videos[0].get("url") or [None])[0]
         or data.get("result_url")
     )
-    last_frame = task.get("last_frame_url") or content.get("last_frame_url")
+    last_frame = output.get("last_frame_url") or task.get("last_frame_url") or content.get("last_frame_url")
     return video, last_frame
 ```
 
 ```javascript Node.js
 function extractResult(data) {
   const video =
+    data?.output?.video_url ??
     data?.task?.outputs?.[0] ??
     data?.content?.video_url ??
     data?.result?.videos?.[0]?.url?.[0] ??
     data?.result_url ??
     null;
-  const lastFrame = data?.task?.last_frame_url ?? data?.content?.last_frame_url ?? null;
+  const lastFrame = data?.output?.last_frame_url ?? data?.task?.last_frame_url ?? data?.content?.last_frame_url ?? null;
   return { video, lastFrame };
 }
 ```
@@ -252,4 +306,4 @@ curl https://api.nodylink.com/api/v3/contents/generations/tasks/cgt-202611161506
 | `400` | 任务不存在，或不属于当前账户，响应为 `{"code": "task_not_exist", "message": "task_not_exist", "data": null}` |
 | `401` | API Key 无效 |
 
-两种查询路径的错误响应格式相同。
+上表列出网关校验错误。HappyWan 查询遇到百炼 HTTP 错误时，网关原样返回错误状态码和响应体。

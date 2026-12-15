@@ -1,0 +1,365 @@
+---
+title: "HappyWan"
+api: "POST /api/v1/services/aigc/video-generation/video-synthesis"
+description: "使用 HappyWan 标准版或优速版生成、编辑和延长视频。支持首尾帧控制和图像、视频、音频参考，最长 45 秒。"
+---
+
+选择 `happywan`（标准版）或 `happywan-prime`（优速版）。两者使用相同的参数，优速版完成任务更快。可用模型和价格见 [模型广场](https://nodylink.com/market) 和 [模型价格](https://nodylink.com/pricing)。
+
+## 接口路径
+
+如果你已按 [阿里云百炼 HappyWan API 参考](https://docs.bailian.console.aliyun.com/zh/model-studio/happywan-video-generation-api-reference) 接入，可以保留原生路径和 JSON 请求体。将域名换成 `https://api.nodylink.com`，并使用 [NODYLINK API Key](https://nodylink.com/dashboard/keys)。
+
+| 入口 | 提交任务 | 查询任务 |
+| - | - | - |
+| 百炼原生 | `POST /api/v1/services/aigc/video-generation/video-synthesis` | `GET /api/v1/tasks/{task_id}` |
+| NODYLINK v2 | `POST /v2/videos/generations` | `GET /v2/videos/generations/{task_id}` |
+
+两套入口可以交叉使用。网关原样转发请求体，提交时自动补上 `X-DashScope-Async: enable`，已有代码也可以保留这个请求头。两套入口均保留百炼返回的 HTTP 状态码。
+
+<Note>
+  **使用 v2 路径时也要用百炼格式。** 提示词放在 `input.prompt`，时长放在 `parameters.duration`。提交后保存 `output.task_id`，查询时读取 `output.task_status`，成功后下载 `output.video_url`。
+</Note>
+
+<RequestExample>
+```bash cURL
+curl https://api.nodylink.com/api/v1/services/aigc/video-generation/video-synthesis \
+  -H "Authorization: Bearer $NODYLINK_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "X-DashScope-Async: enable" \
+  -d '{
+    "model": "happywan-prime",
+    "input": {
+      "prompt": "清晨太阳刚刚升起，南瓜地里一颗挂着露珠的小南瓜缓缓裂开，从裂缝中透出金光。"
+    },
+    "parameters": {
+      "reference_task_type": "auto",
+      "resolution": "480P",
+      "ratio": "16:9",
+      "duration": 2,
+      "audio": true
+    }
+  }'
+```
+
+```python Python
+import os
+import time
+import requests
+
+base = "https://api.nodylink.com"
+headers = {"Authorization": f"Bearer {os.environ['NODYLINK_API_KEY']}"}
+response = requests.post(
+    f"{base}/v2/videos/generations",
+    headers=headers,
+    json={
+        "model": "happywan-prime",
+        "input": {"prompt": "清晨太阳刚刚升起，南瓜地里一颗挂着露珠的小南瓜缓缓裂开，从裂缝中透出金光。"},
+        "parameters": {"resolution": "480P", "ratio": "16:9", "duration": 2},
+    },
+    timeout=120,
+)
+response.raise_for_status()
+task_id = response.json()["output"]["task_id"]
+print("任务 ID", task_id)
+
+for _ in range(80):
+    time.sleep(15)
+    response = requests.get(
+        f"{base}/v2/videos/generations/{task_id}", headers=headers, timeout=30
+    )
+    response.raise_for_status()
+    result = response.json()
+    output = result["output"]
+    status = output["task_status"]
+    if status == "SUCCEEDED":
+        print(output["video_url"])
+        break
+    if status not in ("PENDING", "RUNNING"):
+        raise RuntimeError(result)
+else:
+    raise TimeoutError(f"请稍后继续查询任务 {task_id}")
+```
+
+```javascript Node.js
+const base = "https://api.nodylink.com";
+const headers = { Authorization: `Bearer ${process.env.NODYLINK_API_KEY}` };
+
+async function request(path, options = {}) {
+  const response = await fetch(base + path, options);
+  if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+  return response.json();
+}
+
+const submit = await request("/api/v1/services/aigc/video-generation/video-synthesis", {
+  method: "POST",
+  headers: { ...headers, "Content-Type": "application/json" },
+  body: JSON.stringify({
+    model: "happywan-prime",
+    input: { prompt: "清晨太阳刚刚升起，南瓜地里一颗挂着露珠的小南瓜缓缓裂开，从裂缝中透出金光。" },
+    parameters: { resolution: "480P", ratio: "16:9", duration: 2 },
+  }),
+});
+const taskId = submit.output.task_id;
+console.log("任务 ID", taskId);
+
+async function waitForVideo() {
+  for (let i = 0; i < 80; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 15000));
+    const result = await request(`/api/v1/tasks/${taskId}`, { headers });
+    const { task_status, video_url } = result.output;
+    if (task_status === "SUCCEEDED") return video_url;
+    if (!["PENDING", "RUNNING"].includes(task_status)) {
+      throw new Error(JSON.stringify(result));
+    }
+  }
+  throw new Error(`请稍后继续查询任务 ${taskId}`);
+}
+
+console.log(await waitForVideo());
+```
+</RequestExample>
+
+<ResponseExample>
+```json 提交成功
+{
+  "output": {
+    "task_id": "61edba40-7742-481d-92a4-2f7e63c787bd",
+    "task_status": "PENDING"
+  },
+  "request_id": "483f3caf-f72d-49dc-a2a9-528a2c87d0b3"
+}
+```
+
+```json 提交失败
+{
+  "code": "InvalidParameter",
+  "message": "Invalid duration.",
+  "request_id": "9cdd284d-a658-413a-87f3-9c5784954e64"
+}
+```
+</ResponseExample>
+
+## 提交任务
+
+按 [快速开始](/quickstart) 设置环境变量 `NODYLINK_API_KEY`。下面用 v2 入口生成一段 2 秒的视频。Python 和 Node.js 示例包含自动轮询，Node.js 示例使用 ES 模块。
+
+```bash
+curl https://api.nodylink.com/v2/videos/generations \
+  -H "Authorization: Bearer $NODYLINK_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "happywan-prime",
+    "input": {"prompt": "清晨太阳刚刚升起，南瓜地里一颗挂着露珠的小南瓜缓缓裂开，从裂缝中透出金光。"},
+    "parameters": {"resolution": "480P", "ratio": "16:9", "duration": 2}
+  }'
+```
+
+任务受理后，保存 `output.task_id` 用于[查询任务](#查询任务)。`request_id` 标识单次请求，排查问题时请一并提供。
+
+## 请求参数
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <NODYLINK_API_KEY>`。提交和查询使用同一账户的密钥。
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  提交 JSON 请求体时使用 `application/json`。
+</ParamField>
+
+<ParamField body="model" type="string" required>
+  `happywan` 或 `happywan-prime`。
+</ParamField>
+
+<ParamField body="input" type="object" required>
+  `prompt` 和 `media` 至少提供一项。
+
+  <Expandable title="输入字段" defaultOpen>
+    <ParamField body="prompt" type="string">
+      用中文或英文描述画面、动作、声音和镜头。最多 25,000 个字符，超出部分会截断。
+    </ParamField>
+    <ParamField body="media" type="array">
+      每项包含 `type` 和 `url`。按数组顺序给每类素材分别编号。例如，依次传入一张图、一段视频和另一张图，在提示词中分别用“图1”“视频1”“图2”引用。
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="parameters" type="object">
+  省略时使用百炼默认值。需要固定时长时请显式传入 `duration`。
+
+  | 字段 | 类型 | 默认值 | 说明 |
+  | - | - | - | - |
+  | `reference_task_type` | string | `auto` | `auto`、`reference`、`edit`、`extend`，选法见下表 |
+  | `resolution` | string | `1080P` | `480P`、`720P`、`1080P` |
+  | `ratio` | string | `adaptive` | 自动适配，或指定 `21:9`、`16:9`、`4:3`、`1:1`、`3:4`、`9:16` |
+  | `duration` | integer | `-1` | `-1` 让模型决定时长，或指定 2 到 45 的整数秒 |
+  | `audio` | boolean | `true` | 设为 `false` 时视频不含音轨 |
+  | `return_last_frame` | boolean | `false` | 设为 `true` 时额外返回 JPEG 尾帧链接 |
+  | `output_format` | string | `mp4` | `mp4` 或 `mov` |
+  | `watermark` | boolean | `false` | 设为 `true` 时添加水印 |
+</ParamField>
+
+## 选择生成方式
+
+| 目标 | `reference_task_type` | `input.media` 和参数要求 |
+| - | - | - |
+| 文生视频 | `auto` | 只填 `input.prompt`，省略 `media` |
+| 控制首帧或尾帧 | `auto` | `first_frame` 和 `last_frame` 各最多 1 张，可单独或同时使用，建议 `ratio` 设为 `adaptive` |
+| 多模态参考 | `reference` | 任意组合 `reference_image`、`reference_video` 和 `reference_audio` |
+| 编辑视频 | `edit` | 至少传入一段 `reference_video`，可以加参考图和参考音频。必须设 `ratio` 为 `adaptive`、`duration` 为 `-1` |
+| 延长视频 | `extend` | 只能传入 `reference_video`。必须设 `ratio` 为 `adaptive`，在提示词中指定延长方向 |
+
+首尾帧和 `reference_*` 参考素材不能混用。单向延长只返回新增片段，`duration` 指新增时长。双向延长返回完整视频，`duration` 包含原片时长。
+
+### 素材规格
+
+`url` 建议填写公网可访问的 HTTP 或 HTTPS 地址。图片和音频还可使用 `data:{MIME_type};base64,{base64_data}`。图片和视频的长边不得超过短边的 8 倍。
+
+| 素材 | 数量与时长 | 单文件要求 |
+| - | - | - |
+| 参考图 | 最多 50 张 | 每边 240–8000 像素，最大 30 MB。支持 JPEG、JPG、PNG、BMP、WebP、HEIC、HEIF、TIFF、GIF。首尾帧使用 GIF 时取第一帧 |
+| 参考视频 | 最多 10 段，每段 2–45 秒，合计最多 45 秒 | MP4 或 MOV，H.264 或 H.265，24–60 fps，每边 240–4096 像素，最大 200 MB |
+| 参考音频 | 最多 10 段，每段 2–45 秒，合计最多 45 秒 | WAV 或 MP3，最大 15 MB |
+
+### 请求体示例
+
+将示例中的 `example.com` 地址换成你的素材链接。
+
+<CodeGroup>
+```json 首尾帧
+{
+  "model": "happywan",
+  "input": {
+    "prompt": "纸船从桥洞暗处漂到阳光下，保持船身折痕和水流方向一致。",
+    "media": [
+      {"type": "first_frame", "url": "https://example.com/start.jpg"},
+      {"type": "last_frame", "url": "https://example.com/end.jpg"}
+    ]
+  },
+  "parameters": {"reference_task_type": "auto", "ratio": "adaptive", "duration": 5}
+}
+```
+
+```json 多模态参考
+{
+  "model": "happywan-prime",
+  "input": {
+    "prompt": "图1的纸船沿视频1的水流向前漂，用音频1的雨声做背景。",
+    "media": [
+      {"type": "reference_image", "url": "https://example.com/boat.jpg"},
+      {"type": "reference_video", "url": "https://example.com/stream.mp4"},
+      {"type": "reference_audio", "url": "https://example.com/rain.wav"}
+    ]
+  },
+  "parameters": {"reference_task_type": "reference", "duration": 8, "audio": true}
+}
+```
+
+```json 视频编辑
+{
+  "model": "happywan",
+  "input": {
+    "prompt": "把视频1中的白纸船改成红色，保留原来的倒影和镜头运动。",
+    "media": [{"type": "reference_video", "url": "https://example.com/boat.mp4"}]
+  },
+  "parameters": {"reference_task_type": "edit", "ratio": "adaptive", "duration": -1}
+}
+```
+
+```json 视频延长
+{
+  "model": "happywan-prime",
+  "input": {
+    "prompt": "从视频1的结尾向后延长。纸船绕过石阶，镜头缓慢升高，露出远处的河口。",
+    "media": [{"type": "reference_video", "url": "https://example.com/boat.mp4"}]
+  },
+  "parameters": {"reference_task_type": "extend", "ratio": "adaptive", "duration": 6}
+}
+```
+</CodeGroup>
+
+## 查询任务
+
+用提交时返回的 `output.task_id` 替换示例 ID。建议每 15 秒查询一次，直到任务结束。拿到任务 ID 后，查询超时可以继续查同一任务，避免重复提交。
+
+<CodeGroup>
+```bash 百炼原生路径
+TASK_ID="61edba40-7742-481d-92a4-2f7e63c787bd"
+curl "https://api.nodylink.com/api/v1/tasks/$TASK_ID" \
+  -H "Authorization: Bearer $NODYLINK_API_KEY"
+```
+
+```bash v2 路径
+TASK_ID="61edba40-7742-481d-92a4-2f7e63c787bd"
+curl "https://api.nodylink.com/v2/videos/generations/$TASK_ID" \
+  -H "Authorization: Bearer $NODYLINK_API_KEY"
+```
+</CodeGroup>
+
+| `output.task_status` | 下一步 |
+| - | - |
+| `PENDING`、`RUNNING` | 任务正在排队或生成中，等待后继续查询 |
+| `SUCCEEDED` | 下载 `output.video_url`。如果请求了尾帧，读取 `output.last_frame_url` |
+| `FAILED` | 查看 `output.code` 和 `output.message`，根据原因修正请求 |
+| `CANCELED` | 任务已取消，停止轮询 |
+| `UNKNOWN` | 状态未知或查询已过期，核对任务 ID 和提交时间 |
+
+<Warning>
+  任务 ID 的查询有效期为 24 小时。生成成功后，视频下载链接也只保留 24 小时，请及时转存。
+</Warning>
+
+成功响应中的 `model` 表示本次任务使用的模型。下载视频时，请使用完整的 `output.video_url`，保留所有签名参数。示例链接已脱敏。
+
+<CodeGroup>
+```json 成功
+{
+  "request_id": "8cd8f6ca1ed14ea2b0124060803a4df2",
+  "model": "happywan-prime",
+  "output": {
+    "task_id": "61edba40-7742-481d-92a4-2f7e63c787bd",
+    "task_status": "SUCCEEDED",
+    "submit_time": "2026-12-15 13:30:14.067",
+    "scheduled_time": "2026-12-15 13:30:14.159",
+    "end_time": "2026-12-15 13:34:30.222",
+    "orig_prompt": "清晨太阳刚刚升起，南瓜地里一颗挂着露珠的小南瓜缓缓裂开，从裂缝中透出金光。",
+    "video_url": "https://example.com/generated/pumpkin.mp4?Expires=1797399268&OSSAccessKeyId=REDACTED&Signature=REDACTED",
+    "output_format": "mp4"
+  },
+  "usage": {
+    "duration": 2.0,
+    "SR": 480,
+    "video_count": 1,
+    "output_video_duration": 2.0,
+    "input_video_duration": 0.0,
+    "fps": 24,
+    "ratio": "16:9"
+  }
+}
+```
+
+```json 处理中
+{
+  "output": {
+    "task_id": "61edba40-7742-481d-92a4-2f7e63c787bd",
+    "task_status": "RUNNING"
+  },
+  "request_id": "9329ede8-5d60-412b-8e02-242651e05798"
+}
+```
+
+```json 失败
+{
+  "output": {
+    "task_id": "624781ca-103e-4649-80fa-c51a68273cce",
+    "task_status": "FAILED",
+    "code": "InvalidParameter",
+    "message": "Cannot combine first_frame and reference_image."
+  },
+  "request_id": "1184d8a8-311c-4d42-ab39-56c7efac76ae"
+}
+```
+</CodeGroup>
+
+要获取成片时长，请读取 `usage.output_video_duration`。如果请求包含参考视频，`usage.duration` 还计入 `usage.input_video_duration`。`usage.SR` 表示分辨率档位，`usage.ratio` 是实际宽高比，`usage.fps` 是帧率，默认 24 fps。
+
+若百炼直接拒绝请求，错误码和说明位于顶层 `code` 和 `message`。网关鉴权、额度或任务归属校验失败的处理方式见 [错误码](/errors)。

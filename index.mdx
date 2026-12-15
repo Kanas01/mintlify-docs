@@ -19,7 +19,7 @@ NODYLINK 提供统一的 OpenAI 兼容端点，同时支持 Claude Messages、Ge
     `POST /v1/images/generations`，GPT Image 与 Gemini Image 系列，异步任务出图。
   </Card>
   <Card title="视频生成" icon="video" href="/api-reference/videos/seedance/seedance-2-0">
-    `POST /v2/videos/generations`，Doubao Seedance、Dreamina Seedance、Wan 3.0、MiniMax H3 Comfy 与 Nodydance 2.5。
+    `POST /v2/videos/generations`，Doubao Seedance、Dreamina Seedance、HappyWan、Wan 3.0、MiniMax H3 Comfy 与 Nodydance 2.5。
   </Card>
 </CardGroup>
 
@@ -43,7 +43,9 @@ NODYLINK 提供统一的 OpenAI 兼容端点，同时支持 Claude Messages、Ge
 | - | - | - |
 | 文本对话 | `/v1/chat/completions`、`/v1/messages`、`/v1/responses`、`/v1beta/models/*` | 同步返回，或通过 SSE 流式返回 |
 | 图像生成 | `/v1/images/generations` | 提交后立即返回 `task_id`，再通过 `GET /v1/images/tasks/{task_id}` 查询结果 |
-| 视频生成 | `/v2/videos/generations` | 提交后立即返回任务 ID，再通过 `GET /v2/videos/generations/{task_id}` 查询结果 |
+| 视频生成 | `/v2/videos/generations` | 提交后用任务 ID 调用 `GET /v2/videos/generations/{task_id}` 查询结果 |
+
+[HappyWan](/api-reference/videos/wan/happywan) 也支持百炼原生路径。两套路径均使用百炼格式，从 `output.task_id` 读取任务 ID，成功后从 `output.video_url` 获取视频。
 
 异步任务失败时，预扣的费用会自动退回账户。任务记录可以在 [控制台 → 任务日志](https://nodylink.com/dashboard/tasks) 中查看。
 
@@ -75,12 +77,12 @@ const client = new OpenAI({
 
 <AccordionGroup>
   <Accordion title="自动切换渠道">
-    同一个模型配置了多条上游线路。遇到 429 或 5xx 时，网关会自动切换到下一条线路重试，调用方无需处理。
+    支持自动切换的模型在遇到 429 或 5xx 时，网关会尝试下一条可用线路。HappyWan 直接返回百炼的错误状态码和错误响应体。
   </Accordion>
   <Accordion title="透明计费">
     文本模型按 token 计费，图像按张计费，视频按秒或按 token 计费。实时单价见 [模型价格](https://nodylink.com/pricing)，每次调用的扣费明细见 [使用日志](https://nodylink.com/dashboard/logs)。
   </Accordion>
   <Accordion title="逐笔可追溯">
-    每个请求都有唯一的 Request ID，出现在错误信息末尾的 `(request id: ...)` 中。反馈问题时请附上它。
+    反馈问题时，请附上错误信息末尾的 `(request id: ...)`。HappyWan 的百炼响应中，请提供顶层 `request_id`。
   </Accordion>
 </AccordionGroup>

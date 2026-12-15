@@ -9,6 +9,10 @@ description: "阿里云万相 3.0 全能参考视频模型：文生视频、首�
 - 异步接口：提交后立即返回任务 `id`，再调用 [查询视频任务](/api-reference/videos/task-status) 获取结果。
 - 按时长和分辨率计费，见 [模型价格](https://nodylink.com/pricing)。任务失败自动退款。
 
+<Note>
+  使用 `happywan` 或 `happywan-prime` 时，请按 [HappyWan](/api-reference/videos/wan/happywan) 的格式提交。即使使用相同的 `/v2` 路径，也要将提示词放在 `input.prompt` 中，并从 `output.task_id` 读取任务 ID。
+</Note>
+
 ## 模型
 
 | 模型 ID | 说明 |
