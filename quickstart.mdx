@@ -99,20 +99,22 @@ curl https://api.nodylink.com/v1/images/tasks/<task_id> \
   -H "Authorization: Bearer $NODYLINK_API_KEY"
 ```
 
-```bash Seedance
-# 1. 提交任务（请求体与火山方舟官方格式一致）
-curl https://api.nodylink.com/v2/videos/generations \
+```bash Doubao Seedance 2.6 Full
+# 1. 使用 Seedance-Full 分组的密钥提交任务，保存响应中的 id
+curl https://api.nodylink.com/api/v3/contents/generations/tasks \
   -H "Authorization: Bearer $NODYLINK_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "Doubao-Seedance-2.0",
+    "model": "Doubao-Seedance-2.6-full",
     "content": [{"type": "text", "text": "小猫对着镜头打哈欠"}],
+    "resolution": "720p",
     "ratio": "16:9",
     "duration": 5
   }'
 
-# 2. 用返回的 id 查询结果
-curl https://api.nodylink.com/v2/videos/generations/<task_id> \
+# 2. 当 status 为 succeeded 时，读取 content.video_url
+TASK_ID="替换为上一步的任务 ID"
+curl "https://api.nodylink.com/api/v3/contents/generations/tasks/$TASK_ID" \
   -H "Authorization: Bearer $NODYLINK_API_KEY"
 ```
 
@@ -140,7 +142,7 @@ curl "https://api.nodylink.com/api/v1/tasks/$TASK_ID" \
   <Card title="图像生成" icon="image" href="/api-reference/images/gpt-image-2">
     文生图、图生图与参考图编辑。
   </Card>
-  <Card title="视频生成" icon="video" href="/api-reference/videos/seedance/seedance-2-0">
+  <Card title="视频生成" icon="video" href="/api-reference/videos/seedance/seedance-2-6-full">
     文生视频、首尾帧、多模态参考。
   </Card>
   <Card title="HappyWan" icon="video" href="/api-reference/videos/wan/happywan">

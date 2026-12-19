@@ -1,8 +1,8 @@
-素材变为 `Active` 后，在 [Seedance 视频生成](/api-reference/videos/seedance/seedance-2-0) 请求的 `content` 中，把对应的 URL 写成 `asset://<Id>`：
+素材变为 `Active` 后，在 [Seedance 2.0 Full](/api-reference/videos/seedance/seedance-2-0-full) 请求的 `content` 中，把对应的 URL 写成 `asset://<Id>`：
 
 ```json
 {
-  "model": "Doubao-Seedance-2.0",
+  "model": "Doubao-Seedance-2.0-full",
   "content": [
     {"type": "text", "text": "图片1中的角色在海边奔跑，镜头跟随"},
     {"type": "image_url", "image_url": {"url": "asset://asset-20261031114703-96kw4"}, "role": "reference_image"}

@@ -7,7 +7,7 @@ description: "Doubao Seedance 2.5 全分辨率视频生成：480p / 720p / 1080p
 <p style={{ color: "red" }}>请注意：如果Seedance生成请求中未创建素材，后台将为其自动创建素材再提交任务。因此若无需素材管理则生成请求中直接传公网URL即可。</p>
 
 - 接口路径、请求体和响应格式与 [火山方舟视频生成 API](https://www.volcengine.com/docs/82379/1520757) 官方一致，提交、轮询和结果响应原样透传。已经接入火山方舟的代码，把 Base URL 换成 `https://api.nodylink.com/api/v3`、API Key 换成 NodyLink 密钥即可使用。
-- 素材上限、时长和任务类型与 [Seedance 2.5](/api-reference/videos/seedance/seedance-2-5) 相同，并开放全部输出分辨率。
+- 支持文生视频、首尾帧、多模态参考、视频编辑和视频延长。输出分辨率可选 `480p`、`720p` 或 `1080p`。
 - 支持样片模式：先用 480p 低成本出一段样片，确认画面、运镜、动作和对提示词的理解后，再基于这段样片出 1080p 正式片。正式片和样片画面基本一致。
 - 异步接口：提交后立即返回 `cgt-` 开头的任务 `id`，再调用 `GET /api/v3/contents/generations/tasks/{id}` 获取结果，见 [查询任务](#查询任务)。
 - 计费与时长、分辨率、是否包含参考视频相关，见 [模型价格](https://nodylink.com/pricing)。任务成功后按上游返回的 `usage.total_tokens` 结算，任务失败自动退款。
@@ -157,7 +157,7 @@ while (true) {
 </ParamField>
 
 <ParamField body="content" type="array" required>
-  输入内容数组。直接生成时，每一项的结构与 [Seedance 2.5](/api-reference/videos/seedance/seedance-2-5) 相同。样片转正式片时，数组里只放一个 `draft_task`。
+  直接生成时，用 `type` 指定内容类型，用 `role` 指定素材用途。提示词写在 `text` 中，图片、视频和音频链接分别写在 `image_url.url`、`video_url.url` 和 `audio_url.url` 中。样片转正式片时，数组里只放一个 `draft_task`。
 
   <Expandable title="内容项与上限">
     | `type` | `role` | 上限 |

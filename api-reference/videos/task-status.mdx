@@ -4,17 +4,20 @@ api: "GET /v2/videos/generations/{task_id}"
 description: "查询 Doubao Seedance、Dreamina Seedance、HappyWan、Wan 3.0、MiniMax 和 Nodydance 视频任务的状态和结果。"
 ---
 
-用提交响应中的任务 ID 轮询生成进度。根据模型选择要读取的字段。
+查询时使用提交响应中的任务 ID。Doubao Seedance 2.6 Full 和 Flash Full 的原生接口请看[火山方舟原生路径查询](#火山方舟原生路径查询)。
+
+通过 `POST /v2/videos/generations` 提交任务后，按下表读取结果。
 
 | 模型 | 提交返回的任务 ID | 查询成功条件 | 视频链接 |
 | - | - | - | - |
 | [HappyWan](/api-reference/videos/wan/happywan)、HappyWan Prime | `output.task_id` | `output.task_status` 为 `SUCCEEDED` | `output.video_url` |
+| Doubao Seedance 2.6 Full、2.6 Flash Full | `id` | `status` 为 `succeeded` | `content.video_url`，响应没有 `data` 层 |
+| [Dreamina Seedance 2.6 Full](/api-reference/videos/dreamina/seedance-2-6-full)、[Nodydance 2.6](/api-reference/videos/nodydance/nodydance-2-6) | `id` | `status` 为 `SUCCESS` | `data.task.outputs[0]` |
 | 其他使用 v2 通用格式的模型 | `id` | `status` 为 `SUCCESS` | 见下方 `data` 字段说明 |
 
 - 一般建议每 10 秒查询一次，HappyWan 建议每 15 秒查询一次。
 - 只能查询当前账户提交的任务。
 - 视频链接可能会过期，拿到后请及时下载转存。
-- 通过火山方舟原生路径 `POST /api/v3/contents/generations/tasks` 提交的任务，请用 [火山方舟原生路径查询](#火山方舟原生路径查询)，不要用本接口。
 
 <RequestExample>
 ```bash cURL
@@ -42,7 +45,7 @@ console.log(await resp.json());
 </RequestExample>
 
 <ResponseExample>
-```json 成功（Seedance）
+```json 成功（Dreamina Seedance）
 {
   "task_id": "task_01M5XWYVFZC183T1ZJWR5N6XJK",
   "action": "textGenerate",
@@ -56,7 +59,7 @@ console.log(await resp.json());
     "task": {
       "id": "cgt-20261014144800-x7k2m",
       "status": "succeeded",
-      "model": "Doubao-Seedance-2.0",
+      "model": "dreamina-seedance-2-6-261215-max",
       "outputs": [
         "https://example.com/generated/6b2f8d1e.mp4"
       ],
@@ -232,8 +235,8 @@ curl "https://api.nodylink.com/api/v1/tasks/$TASK_ID" \
 
   | 位置 | 适用 | 说明 |
   | - | - | - |
-  | `data.task.id` | Seedance | 上游任务号，`cgt-` 开头。[Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full) 和 [Dreamina Seedance](/api-reference/videos/dreamina/dreamina-seedance) 样片转正式片时，`draft_task.id` 填这个值，不要填外层 `task_id` |
-  | `data.task.outputs[0]` | Seedance | Seedance格式，火山引擎原生链接 |
+  | `data.task.id` | Seedance | 上游任务号。[Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full) 和 [Dreamina Seedance](/api-reference/videos/dreamina/dreamina-seedance) 样片转正式片时，`draft_task.id` 填这个值，不要填外层 `task_id` |
+  | `data.task.outputs[0]` | 使用 v2 通用格式的 Seedance、Nodydance | 生成的视频链接 |
   | `data.task.usage` | Seedance | token 用量 |
   | `data.task.last_frame_url` | Seedance | 尾帧图片，请求时设置了 `return_last_frame` 才有 |
   | `data.task.resolution` | Seedance | 实际分辨率，例如 `720p`，部分线路在成功后返回 |
@@ -288,16 +291,23 @@ function extractResult(data) {
 
 ## 火山方舟原生路径查询
 
-[Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full#查询任务) 通过 `POST /api/v3/contents/generations/tasks` 提交的任务，用同一前缀查询：
+通过 `POST /api/v3/contents/generations/tasks` 提交的任务，请用 `GET /api/v3/contents/generations/tasks/{id}` 查询。完整复制提交响应的 `id`，保留 `ark-` 或 `cgt-` 等前缀。
 
 ```bash
-curl https://api.nodylink.com/api/v3/contents/generations/tasks/cgt-20261116150645-rezac   -H "Authorization: Bearer sk-你的密钥"
+TASK_ID="替换为提交响应中的 id"
+curl "https://api.nodylink.com/api/v3/contents/generations/tasks/$TASK_ID" \
+  -H "Authorization: Bearer $NODYLINK_API_KEY"
 ```
 
-- 路径参数 `task_id` 是提交响应里的 `id`，`cgt-` 开头。
-- 响应是火山方舟官方任务格式，原样透传，没有外层 `task_id`、`status`、`data` 包装。状态在顶层 `status`：`queued`、`running`、`succeeded`、`failed`、`expired`。
-- 成功后视频链接在 `content.video_url`，尾帧在 `content.last_frame_url`，token 用量在 `usage.total_tokens`。进行中时没有 `content` 和 `usage`，请先判断 `status`。
-- 完整的进行中、成功、失败响应和字段说明见 [Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full#查询任务)。上方 `extract_result` 也能从这种响应中取出链接，把整个响应体当作 `data` 传入即可。
+提交和查询响应均为顶层 JSON 对象，没有 `data` 包装层。HTTP `200` 时仍要检查顶层 `status`。
+
+| `status` | 下一步 |
+| - | - |
+| `queued`、`running` | 继续查询。此时可能只有 `model` 和 `status`，请保留原任务 ID |
+| `succeeded` | 从 `content.video_url` 下载视频。`usage.total_tokens` 是总用量，`content.last_frame_url` 是可选的尾帧地址 |
+| `failed`、`expired`、`cancelled` | 停止查询，检查 `error.message`（如有） |
+
+上方的 `extract_result` 和 `extractResult` 函数都可以直接接收完整的原生查询响应。各版本的响应示例见 [Seedance 2.6 Full](/api-reference/videos/seedance/seedance-2-6-full#查询任务)、[Seedance 2.6 Flash Full](/api-reference/videos/seedance/seedance-2-6-flash-full#查询任务) 和 [Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full#查询任务)。
 
 ## 错误响应
 

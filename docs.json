@@ -67,9 +67,9 @@
                 "group": "Doubao Seedance",
                 "icon": "video",
                 "pages": [
-                  "api-reference/videos/seedance/seedance-2-5",
+                  "api-reference/videos/seedance/seedance-2-6-full",
+                  "api-reference/videos/seedance/seedance-2-6-flash-full",
                   "api-reference/videos/seedance/seedance-2-5-full",
-                  "api-reference/videos/seedance/seedance-2-0",
                   "api-reference/videos/seedance/seedance-2-0-full"
                 ]
               },
@@ -77,6 +77,7 @@
                 "group": "Dreamina Seedance",
                 "icon": "video",
                 "pages": [
+                  "api-reference/videos/dreamina/seedance-2-6-full",
                   "api-reference/videos/dreamina/dreamina-seedance"
                 ]
               },
@@ -114,6 +115,7 @@
                 "group": "Nodydance",
                 "icon": "video",
                 "pages": [
+                  "api-reference/videos/nodydance/nodydance-2-6",
                   "api-reference/videos/nodydance/nodydance-2-5"
                 ]
               },
@@ -150,6 +152,14 @@
     {
       "source": "/api-reference/videos/dreamina/seedance-2-0-full",
       "destination": "/api-reference/videos/dreamina/dreamina-seedance"
+    },
+    {
+      "source": "/api-reference/videos/seedance/seedance-2-5",
+      "destination": "/api-reference/videos/seedance/seedance-2-5-full"
+    },
+    {
+      "source": "/api-reference/videos/seedance/seedance-2-0",
+      "destination": "/api-reference/videos/seedance/seedance-2-0-full"
     }
   ],
   "navbar": {

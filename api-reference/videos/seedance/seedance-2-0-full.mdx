@@ -7,7 +7,7 @@ description: "Doubao Seedance 2.0 全分辨率视频生成。标准版支持 480
 <p style={{ color: "red" }}>请注意：如果Seedance生成请求中未创建素材，后台将为其自动创建素材再提交任务。因此若无需素材管理则生成请求中直接传公网URL即可。</p>
 
 - 接口路径、请求体和响应格式与 [火山方舟视频生成 API](https://www.volcengine.com/docs/82379/1520757) 官方一致，提交、轮询和结果响应原样透传。已经接入火山方舟的代码，把 Base URL 换成 `https://api.nodylink.com/api/v3`、API Key 换成 NodyLink 密钥即可使用。
-- 文本、图片、视频、音频都放在 `content` 数组中，用 `role` 区分用途。素材角色和参数限制与 [Seedance 2.0](/api-reference/videos/seedance/seedance-2-0) 相同，并开放对应版本的全部输出分辨率。
+- 文本、图片、视频、音频都放在 `content` 数组中，用 `role` 区分用途。各类素材的格式和数量限制见[请求参数](#请求参数)。
 - 样片模式请使用 [Seedance 2.5 Full](/api-reference/videos/seedance/seedance-2-5-full)。
 - 异步接口：提交后立即返回 `cgt-` 开头的任务 `id`，再调用 `GET /api/v3/contents/generations/tasks/{id}` 获取结果，见 [查询任务](#查询任务)。
 - 计费与时长、分辨率、是否包含参考视频相关，见 [模型价格](https://nodylink.com/pricing)。任务成功后按上游返回的 `usage.total_tokens` 结算，任务失败自动退款。

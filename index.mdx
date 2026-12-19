@@ -18,8 +18,8 @@ NODYLINK 提供统一的 OpenAI 兼容端点，同时支持 Claude Messages、Ge
   <Card title="图像生成" icon="image" href="/api-reference/images/gpt-image-2">
     `POST /v1/images/generations`，GPT Image 与 Gemini Image 系列，异步任务出图。
   </Card>
-  <Card title="视频生成" icon="video" href="/api-reference/videos/seedance/seedance-2-0">
-    `POST /v2/videos/generations`，Doubao Seedance、Dreamina Seedance、HappyWan、Wan 3.0、MiniMax H3 Comfy 与 Nodydance 2.5。
+  <Card title="视频生成" icon="video" href="/api-reference/videos/seedance/seedance-2-6-full">
+    使用 Doubao Seedance、Dreamina Seedance、Nodydance、HappyWan、Wan 或 MiniMax 生成视频。
   </Card>
 </CardGroup>
 
@@ -43,7 +43,8 @@ NODYLINK 提供统一的 OpenAI 兼容端点，同时支持 Claude Messages、Ge
 | - | - | - |
 | 文本对话 | `/v1/chat/completions`、`/v1/messages`、`/v1/responses`、`/v1beta/models/*` | 同步返回，或通过 SSE 流式返回 |
 | 图像生成 | `/v1/images/generations` | 提交后立即返回 `task_id`，再通过 `GET /v1/images/tasks/{task_id}` 查询结果 |
-| 视频生成 | `/v2/videos/generations` | 提交后用任务 ID 调用 `GET /v2/videos/generations/{task_id}` 查询结果 |
+| Doubao Seedance Full | `/api/v3/contents/generations/tasks` | 用返回的 `id` 查询任务，成功后读取 `content.video_url` |
+| 其他视频模型 | `/v2/videos/generations` | 用任务 ID [查询视频任务](/api-reference/videos/task-status)，按模型读取视频链接 |
 
 [HappyWan](/api-reference/videos/wan/happywan) 也支持百炼原生路径。两套路径均使用百炼格式，从 `output.task_id` 读取任务 ID，成功后从 `output.video_url` 获取视频。
 

@@ -1,0 +1,233 @@
+---
+title: "Seedance 2.6 Flash Full"
+api: "POST /api/v3/contents/generations/tasks"
+description: "使用 Doubao Seedance 2.6 Flash Full 生成 720p 或 1080p 视频，轮询任务并获取视频地址和用量。"
+---
+
+import SeedanceInputs from "/snippets/seedance-2-6/inputs.mdx";
+
+使用 `Seedance-Full` 分组的密钥调用 `Doubao-Seedance-2.6-flash-full`。Flash 版可输出 `720p` 或 `1080p`。需要 `4k` 时，请使用 [Seedance 2.6 Full](/api-reference/videos/seedance/seedance-2-6-full)。
+
+1. 通过 `POST /api/v3/contents/generations/tasks` 提交任务，保存返回的 `id`。
+2. 用该 `id` [查询任务](#查询任务)。当 `status` 为 `succeeded` 时，从 `content.video_url` 获取成片。
+
+<Note>
+  提交和查询都直接返回顶层 JSON 对象，没有 `data` 包装层。即使 HTTP 状态码为 `200`，也需要根据 `status` 判断视频是否已生成。
+</Note>
+
+<RequestExample>
+```bash cURL
+curl https://api.nodylink.com/api/v3/contents/generations/tasks \
+  -H "Authorization: Bearer $NODYLINK_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "Doubao-Seedance-2.6-flash-full",
+    "content": [{"type": "text", "text": "一只翠鸟从树枝跃入水中，水花在阳光下飞溅，镜头跟随翠鸟下俯。"}],
+    "resolution": "720p",
+    "ratio": "16:9",
+    "duration": 4,
+    "generate_audio": true
+  }'
+```
+
+```python Python
+import os
+import time
+
+import requests
+
+url = "https://api.nodylink.com/api/v3/contents/generations/tasks"
+headers = {"Authorization": "Bearer " + os.environ["NODYLINK_API_KEY"]}
+payload = {
+    "model": "Doubao-Seedance-2.6-flash-full",
+    "content": [{"type": "text", "text": "一只翠鸟从树枝跃入水中，水花在阳光下飞溅，镜头跟随翠鸟下俯。"}],
+    "resolution": "720p",
+    "ratio": "16:9",
+    "duration": 4,
+    "generate_audio": True
+}
+response = requests.post(url, headers=headers, json=payload, timeout=60)
+response.raise_for_status()
+task_id = response.json()["id"]
+print(task_id)
+
+for _ in range(60):
+    time.sleep(10)
+    response = requests.get(f"{url}/{task_id}", headers=headers, timeout=30)
+    response.raise_for_status()
+    task = response.json()
+    if task["status"] == "succeeded":
+        print(task["content"]["video_url"])
+        break
+    if task["status"] in ("failed", "expired", "cancelled", "canceled"):
+        raise RuntimeError(task.get("error") or task["status"])
+else:
+    raise TimeoutError(f"请用原任务 ID 继续查询 {task_id}")
+```
+
+```javascript Node.js
+import { setTimeout as wait } from "node:timers/promises";
+
+const url = "https://api.nodylink.com/api/v3/contents/generations/tasks";
+const headers = {
+  Authorization: "Bearer " + process.env.NODYLINK_API_KEY,
+  "Content-Type": "application/json",
+};
+const payload = {
+  "model": "Doubao-Seedance-2.6-flash-full",
+  "content": [{"type": "text", "text": "一只翠鸟从树枝跃入水中，水花在阳光下飞溅，镜头跟随翠鸟下俯。"}],
+  "resolution": "720p",
+  "ratio": "16:9",
+  "duration": 4,
+  "generate_audio": true
+};
+
+async function request(path, options = {}) {
+  const res = await fetch(path, { headers, ...options, signal: AbortSignal.timeout(60000) });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+const { id } = await request(url, { method: "POST", body: JSON.stringify(payload) });
+console.log(id);
+async function getVideo() {
+  for (let i = 0; i < 60; i++) {
+    await wait(10000);
+    const task = await request(url + "/" + id);
+    if (task.status === "succeeded") return task.content.video_url;
+    if (["failed", "expired", "cancelled", "canceled"].includes(task.status)) {
+      throw new Error(task.error?.message || task.status);
+    }
+  }
+  throw new Error("请用原任务 ID 继续查询 " + id);
+}
+console.log(await getVideo());
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "id": "ark-85da007238924da09bd1b20b68d7d2fb"
+}
+```
+</ResponseExample>
+
+## 鉴权
+
+<ParamField header="Authorization" type="string" required>
+  使用 `Bearer <API Key>`。在 [API 密钥](https://nodylink.com/dashboard/keys) 页面创建密钥，将它保存到环境变量 `NODYLINK_API_KEY`。
+</ParamField>
+
+## 请求参数
+
+<ParamField body="model" type="string" required>
+  固定为 `Doubao-Seedance-2.6-flash-full`。
+</ParamField>
+
+<ParamField body="resolution" type="string">
+  可选 `720p` 或 `1080p`。Flash 版不支持 `4k`。
+</ParamField>
+
+<SeedanceInputs />
+
+## 用首帧生成视频
+
+把首帧图片的 URL 填入 `image_url.url`，将 `role` 设为 `first_frame`。请将示例地址换成可直接访问的公网链接。平台会原样传递这些链接，不会自动创建素材。
+
+```json
+{
+  "model": "Doubao-Seedance-2.6-flash-full",
+  "content": [
+    {
+      "type": "text",
+      "text": "从这张首帧开始，翠鸟抬头望向河面，随即振翅飞出画面。"
+    },
+    {
+      "type": "image_url",
+      "image_url": {
+        "url": "https://example.com/kingfisher.jpg"
+      },
+      "role": "first_frame"
+    }
+  ],
+  "resolution": "720p",
+  "duration": 4
+}
+```
+
+## 提交响应
+
+<ResponseField name="id" type="string">
+  任务 ID。提交成功时响应可以只包含这个字段。请完整保存，包括 `ark-` 等前缀。后续查询时继续使用提交返回的值。
+</ResponseField>
+
+## 查询任务
+
+用同一密钥请求 `GET /api/v3/contents/generations/tasks/{id}`，建议每 10 秒查询一次。排队或生成期间可能只返回 `model` 和 `status`，此时请继续查询原任务。
+
+```bash
+TASK_ID="替换为提交响应中的 id"
+curl "https://api.nodylink.com/api/v3/contents/generations/tasks/$TASK_ID" \
+  -H "Authorization: Bearer $NODYLINK_API_KEY"
+```
+
+<CodeGroup>
+```json 排队中
+{
+  "model": "doubao-seedance-2-6-flash-261215",
+  "status": "queued"
+}
+```
+
+```json 生成中
+{
+  "model": "doubao-seedance-2-6-flash-261215",
+  "status": "running"
+}
+```
+
+```json 成功
+{
+  "framespersecond": 24,
+  "created_at": 1797680726,
+  "execution_expires_after": 172800,
+  "updated_at": 1797680830,
+  "draft": false,
+  "ratio": "16:9",
+  "usage": {
+    "duration": 4,
+    "total_tokens": 86400,
+    "completion_tokens": 86400,
+    "input_video_duration": 0,
+    "output_video_duration": 4
+  },
+  "generate_audio": true,
+  "resolution": "720p",
+  "duration": 4,
+  "service_tier": "default",
+  "status": "succeeded",
+  "id": "ark-85da007238924da09bd1b20b68d7d2fb",
+  "model": "doubao-seedance-2-6-flash-261215",
+  "content": {
+    "video_url": "https://cdn.example.com/videos/kingfisher.mp4"
+  }
+}
+```
+</CodeGroup>
+
+示例用短链接代替实际视频地址。查询返回的 `model` 可能带有版本号。再次提交时仍使用 `Doubao-Seedance-2.6-flash-full`。
+
+| 字段 | 读取方式 |
+| - | - |
+| `status` | `queued` 表示排队中，`running` 表示生成中，`succeeded` 表示视频已生成 |
+| `content.video_url` | 成片的临时下载地址。请保留链接中的完整查询参数，及时下载 |
+| `duration`、`resolution` | 实际输出时长（秒）和分辨率 |
+| `usage.total_tokens` | 本次生成消耗的总 token 数 |
+| `error.code`、`error.message` | 任务失败时返回的错误码和说明（如有） |
+
+遇到 `failed`、`expired` 或 `cancelled` 时停止轮询。查询超时后，用已有的 `id` 重试，避免重复提交和扣费。
+
+## 计费
+
+提交时根据时长、分辨率和是否包含参考视频预扣费用。成功后按 `usage.total_tokens` 结算。具体费率见 [模型价格](https://nodylink.com/pricing)。

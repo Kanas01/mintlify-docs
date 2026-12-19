@@ -1,0 +1,235 @@
+---
+title: "Dreamina Seedance 2.6 Full"
+api: "POST /v2/videos/generations"
+description: "通过 v2 视频接口提交 Dreamina Seedance 2.6 Full 任务，使用文字或参考素材生成最高 4k 的视频。"
+---
+
+import SeedanceInputs from "/snippets/seedance-2-6/inputs.mdx";
+
+使用 `Dreamina` 或 `默认通道` 分组的密钥调用 `Dreamina-Seedance-2.6-full`。你可以先通过[模型列表](/api-reference/models/list)确认当前密钥的权限。
+
+<Note>
+  调用 `POST /v2/videos/generations` 后，保存响应中的 `id` 并用它[查询任务](#查询任务)。当顶层 `status` 为 `SUCCESS` 时，读取 `data.task.outputs[0]`。如需使用 Doubao 原生接口，请查看 [Seedance 2.6 Full](/api-reference/videos/seedance/seedance-2-6-full)。
+</Note>
+
+<RequestExample>
+```bash cURL
+curl https://api.nodylink.com/v2/videos/generations \
+  -H "Authorization: Bearer $NODYLINK_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "Dreamina-Seedance-2.6-full",
+    "content": [{"type": "text", "text": "薄雾从山谷里散开，露出沿山脊延伸的小路，镜头缓慢向前推进。"}],
+    "resolution": "1080p",
+    "ratio": "16:9",
+    "duration": 5,
+    "generate_audio": true
+  }'
+```
+
+```python Python
+import os
+import time
+
+import requests
+
+url = "https://api.nodylink.com/v2/videos/generations"
+headers = {"Authorization": "Bearer " + os.environ["NODYLINK_API_KEY"]}
+payload = {
+    "model": "Dreamina-Seedance-2.6-full",
+    "content": [{"type": "text", "text": "薄雾从山谷里散开，露出沿山脊延伸的小路，镜头缓慢向前推进。"}],
+    "resolution": "1080p",
+    "ratio": "16:9",
+    "duration": 5,
+    "generate_audio": True
+}
+response = requests.post(url, headers=headers, json=payload, timeout=60)
+response.raise_for_status()
+task_id = response.json()["id"]
+print(task_id)
+
+for _ in range(60):
+    time.sleep(10)
+    response = requests.get(f"{url}/{task_id}", headers=headers, timeout=30)
+    response.raise_for_status()
+    task = response.json()
+    if task["status"] == "SUCCESS":
+        print(task["data"]["task"]["outputs"][0])
+        break
+    if task["status"] == "FAILURE":
+        raise RuntimeError(task.get("fail_reason") or task["status"])
+else:
+    raise TimeoutError(f"请用原任务 ID 继续查询 {task_id}")
+```
+
+```javascript Node.js
+import { setTimeout as wait } from "node:timers/promises";
+
+const url = "https://api.nodylink.com/v2/videos/generations";
+const headers = {
+  Authorization: "Bearer " + process.env.NODYLINK_API_KEY,
+  "Content-Type": "application/json",
+};
+const payload = {
+  "model": "Dreamina-Seedance-2.6-full",
+  "content": [{"type": "text", "text": "薄雾从山谷里散开，露出沿山脊延伸的小路，镜头缓慢向前推进。"}],
+  "resolution": "1080p",
+  "ratio": "16:9",
+  "duration": 5,
+  "generate_audio": true
+};
+
+async function request(path, options = {}) {
+  const res = await fetch(path, { headers, ...options, signal: AbortSignal.timeout(60000) });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+const { id } = await request(url, { method: "POST", body: JSON.stringify(payload) });
+console.log(id);
+async function getVideo() {
+  for (let i = 0; i < 60; i++) {
+    await wait(10000);
+    const task = await request(url + "/" + id);
+    if (task.status === "SUCCESS") return task.data.task.outputs[0];
+    if (task.status === "FAILURE") {
+      throw new Error(task.fail_reason || task.status);
+    }
+  }
+  throw new Error("请用原任务 ID 继续查询 " + id);
+}
+console.log(await getVideo());
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "id": "task_01M5XW9FQDA26J4TE3T1ZJWR5N",
+  "task_id": "task_01M5XW9FQDA26J4TE3T1ZJWR5N",
+  "object": "video",
+  "model": "Dreamina-Seedance-2.6-full",
+  "status": "queued",
+  "progress": 0,
+  "created_at": 1797680726
+}
+```
+</ResponseExample>
+
+## 鉴权
+
+<ParamField header="Authorization" type="string" required>
+  使用 `Bearer <API Key>`。在 [API 密钥](https://nodylink.com/dashboard/keys) 页面创建密钥，将它保存到环境变量 `NODYLINK_API_KEY`。
+</ParamField>
+
+## 请求参数
+
+<ParamField body="model" type="string" required>
+  固定为 `Dreamina-Seedance-2.6-full`。
+</ParamField>
+
+<ParamField body="resolution" type="string">
+  输出分辨率可选 `720p`、`1080p` 或 `4k`。
+</ParamField>
+
+<SeedanceInputs />
+
+## 使用参考视频
+
+将 `video_url.url` 换成可直接访问的视频地址，用 `reference_video` 标记参考视频。提示词中的“视频1”指向第一个参考视频。
+
+```json
+{
+  "model": "Dreamina-Seedance-2.6-full",
+  "content": [
+    {
+      "type": "text",
+      "text": "参考视频1中镜头推进的速度，穿过山谷的薄雾，露出远处的雪山。"
+    },
+    {
+      "type": "video_url",
+      "video_url": {
+        "url": "https://example.com/valley.mp4"
+      },
+      "role": "reference_video"
+    }
+  ],
+  "resolution": "720p",
+  "ratio": "16:9",
+  "duration": 5,
+  "generate_audio": true
+}
+```
+
+## 提交响应
+
+<ResponseField name="id" type="string">
+  任务 ID。保存此值，用它查询进度并获取最终视频。
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  提交时为 `queued`。查询接口使用大写状态值。
+</ResponseField>
+
+## 查询任务
+
+用同一密钥调用 `GET /v2/videos/generations/{task_id}`，将 `{task_id}` 换成提交时返回的 `id`。查询结果中的 `data.task.id` 是上游任务号，不能用来轮询。
+
+```bash
+TASK_ID="替换为提交响应中的 id"
+curl "https://api.nodylink.com/v2/videos/generations/$TASK_ID" \
+  -H "Authorization: Bearer $NODYLINK_API_KEY"
+```
+
+| 顶层 `status` | 下一步 |
+| - | - |
+| `NOT_START`、`SUBMITTED`、`QUEUED`、`IN_PROGRESS` | 等待约 10 秒，再查询同一任务 |
+| `SUCCESS` | 读取 `data.task.outputs[0]` 并及时下载视频 |
+| `FAILURE` | 停止轮询，查看 `fail_reason` |
+
+以下查询响应仅展示关键字段。完整字段见[查询视频任务](/api-reference/videos/task-status)。
+
+<CodeGroup>
+```json 生成中
+{
+  "task_id": "task_01M5XW9FQDA26J4TE3T1ZJWR5N",
+  "status": "IN_PROGRESS",
+  "progress": "50%",
+  "data": null
+}
+```
+
+```json 成功
+{
+  "task_id": "task_01M5XW9FQDA26J4TE3T1ZJWR5N",
+  "status": "SUCCESS",
+  "progress": "100%",
+  "data": {
+    "task": {
+      "outputs": [
+        "https://cdn.example.com/videos/valley.mp4"
+      ],
+      "duration": 5,
+      "resolution": "1080p",
+      "ratio": "16:9",
+      "usage": {
+        "total_tokens": 243000
+      }
+    }
+  }
+}
+```
+
+```json 失败
+{
+  "task_id": "task_01M5XW9FQDA26J4TE3T1ZJWR5N",
+  "status": "FAILURE",
+  "fail_reason": "无法读取参考素材，请检查素材链接。",
+  "data": null
+}
+```
+</CodeGroup>
+
+## 计费
+
+提交时根据时长、分辨率和是否输入参考视频预扣费用。成功后按实际 token 用量结算。返回用量时，可以查看 `data.task.usage.total_tokens`。具体费率见 [模型价格](https://nodylink.com/pricing)。

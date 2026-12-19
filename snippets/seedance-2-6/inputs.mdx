@@ -1,0 +1,22 @@
+<ParamField body="content" type="array" required>
+  文生视频时传入一个 `text` 项。在提示词里写清主体、动作和镜头变化。添加素材时，用 `role` 指定用途，并确保生成期间可以访问素材链接。
+
+  | `type` | 内容字段 | `role` |
+  | - | - | - |
+  | `text` | `text` | 省略 |
+  | `image_url` | `image_url.url` | `first_frame` 指定首帧，`last_frame` 配合首帧指定尾帧，`reference_image` 提供参考图 |
+  | `video_url` | `video_url.url` | `reference_video` 提供参考视频 |
+  | `audio_url` | `audio_url.url` | `reference_audio` 提供参考音频 |
+</ParamField>
+
+<ParamField body="duration" type="integer">
+  输出时长，单位为秒。例如传 `5` 生成 5 秒视频。
+</ParamField>
+
+<ParamField body="ratio" type="string">
+  画面宽高比。横屏可选 `16:9`，竖屏可选 `9:16`，方形画面可选 `1:1`。
+</ParamField>
+
+<ParamField body="generate_audio" type="boolean">
+  设为 `true` 时生成与画面同步的音频，设为 `false` 时生成无声视频。
+</ParamField>
