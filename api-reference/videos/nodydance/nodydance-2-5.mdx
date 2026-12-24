@@ -1,10 +1,14 @@
 ---
 title: "Nodydance 2.5"
 api: "POST /v2/videos/generations"
-description: "Nodydance 2.5 视频生成：全分辨率生成 480p / 720p / 1080p / 4k。请求体使用火山方舟 content[] 格式，时长 4～30 秒，最多 30 张参考图、10 个参考视频、10 段参考音频。支持样片模式：先出 480p 样片，再转成 1080p / 4k 正式片。"
+description: "Nodydance 2.5 支持视频编辑、视频延长和样片模式。视频时长为 4～30 秒，不支持自动时长（-1）。支持 480p / 720p / 1080p / 4k，最多可传 30 张参考图、10 个参考视频和 10 段参考音频。"
 ---
 
-<p style={{ color: "red" }}>请注意：Nodydance 2.5 不支持 `duration` 为 `-1`（自动时长），也不支持 `ratio` 为 `adaptive`（自适应比例）。请显式传入 4～30 的整数时长和固定宽高比。</p>
+<Warning>
+  Nodydance 系列支持[视频编辑](#视频编辑)与[视频延长](#视频延长)。这两类任务同样不支持自动时长，**请勿将 `duration` 设为 `-1`**。
+
+  使用 Nodydance 2.5 时，请将 `duration` 设为 `4`～`30` 的整数（秒）。`ratio` 请填写固定宽高比（如 `16:9`），不支持 `adaptive`。
+</Warning>
 
 - 全分辨率生成：`480p`、`720p`、`1080p`、`4k` 都按目标分辨率直接生成，不经过超分。
 - 请求体使用 [火山方舟视频生成 API](https://www.volcengine.com/docs/82379/1520757) 的 `content[]` 格式。
@@ -16,7 +20,7 @@ description: "Nodydance 2.5 视频生成：全分辨率生成 480p / 720p / 1080
 
 | 模型 ID | 说明 | 分辨率 |
 | - | - | - |
-| `nodydance-2.5` | 全分辨率生成。支持文生视频、图片 / 视频 / 音频多模态参考和样片模式 | 480p / 720p / 1080p / 4k |
+| `nodydance-2.5` | 全分辨率生成。支持文生视频、图片 / 视频 / 音频多模态参考、视频编辑、视频延长和样片模式 | 480p / 720p / 1080p / 4k |
 
 可用模型以 [模型广场](https://nodylink.com/market) 为准。
 
@@ -142,6 +146,8 @@ while (true) {
 <ParamField body="content" type="array" required>
   输入内容数组，结构与火山方舟一致。样片转正式片时，数组里只放一个 `draft_task`。
 
+  编辑或延长视频时，将原视频的 URL 填入 `video_url.url`，将 `role` 设为 `reference_video`。在提示词中说明要修改的内容或接下来的动作。
+
   <Expandable title="内容项与上限">
     | `type` | `role` | 上限 |
     | - | - | - |
@@ -175,7 +181,7 @@ while (true) {
 </ParamField>
 
 <ParamField body="duration" type="integer">
-  视频时长（秒）：`4`～`30` 的整数，默认 `5`。**不支持 `-1`**（自动时长）。
+  视频时长以秒为单位，取 `4`～`30` 的整数，默认 `5`。**所有任务均不支持 `-1`**（自动时长），包括视频编辑和视频延长。
 </ParamField>
 
 <ParamField body="draft" type="boolean" default="false">
@@ -326,6 +332,40 @@ curl https://api.nodylink.com/v2/videos/generations \
     {"type": "image_url", "image_url": {"url": "https://example.com/reference.jpg"}, "role": "reference_image"},
     {"type": "video_url", "video_url": {"url": "https://example.com/video.mp4"}, "role": "reference_video"},
     {"type": "audio_url", "audio_url": {"url": "https://example.com/music.mp3"}, "role": "reference_audio"}
+  ],
+  "ratio": "16:9",
+  "duration": 10,
+  "resolution": "720p"
+}
+```
+
+### 视频编辑
+
+用「视频1」指代第一个参考视频，在提示词中写明要修改和保留的内容。
+
+```json
+{
+  "model": "nodydance-2.5",
+  "content": [
+    {"type": "text", "text": "编辑视频1，把帆船的白帆改成红色，保持海面、天空和镜头运动不变"},
+    {"type": "video_url", "video_url": {"url": "https://example.com/sailing.mp4"}, "role": "reference_video"}
+  ],
+  "ratio": "16:9",
+  "duration": 8,
+  "resolution": "720p"
+}
+```
+
+### 视频延长
+
+在提示词中说明延长方向，并描述接下来的画面。
+
+```json
+{
+  "model": "nodydance-2.5",
+  "content": [
+    {"type": "text", "text": "向后延长视频1，帆船继续驶向灯塔，镜头缓慢拉远，露出远处的海岸线"},
+    {"type": "video_url", "video_url": {"url": "https://example.com/sailing.mp4"}, "role": "reference_video"}
   ],
   "ratio": "16:9",
   "duration": 10,
