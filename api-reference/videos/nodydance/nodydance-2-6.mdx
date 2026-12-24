@@ -1,7 +1,7 @@
 ---
 title: "Nodydance 2.6"
 api: "POST /v2/videos/generations"
-description: "Nodydance 2.6 支持视频生成、视频编辑和视频延长。时长为 4～30 秒，不支持自动时长（-1）。可选择 720p、1080p 或 4k。"
+description: "用 nodydance-2.6 生成 4～30 秒的视频。可选择 720p、1080p 或 4k，并通过任务 ID 查询结果。"
 ---
 
 <Note>
@@ -9,10 +9,6 @@ description: "Nodydance 2.6 支持视频生成、视频编辑和视频延长。�
 </Note>
 
 `nodydance-2.6` 按指定时长直接生成成片。支持 `720p`、`1080p` 和 `4k`。需要先生成样片再转成正式片时，请使用 [Nodydance 2.5](/api-reference/videos/nodydance/nodydance-2-5#样片模式)。
-
-<Warning>
-  [视频编辑](#视频编辑)和[视频延长](#视频延长)同样不支持自动时长。请将 `duration` 设为 `4`～`30` 的整数（秒），**不能设为 `-1`**。
-</Warning>
 
 调用 `POST /v2/videos/generations` 后，保存响应中的 `id` 并用它[查询任务](#查询任务)。当 `status` 为 `SUCCESS` 时，读取 `data.task.outputs[0]`。
 
@@ -147,7 +143,7 @@ console.log(await getVideo());
 </ParamField>
 
 <ParamField body="duration" type="integer" default="5">
-  生成时长以秒为单位，取 `4`～`30` 的整数。视频生成、视频编辑和视频延长均不支持 `-1`。请勿将 `duration` 和 `seconds` 设为不同的值。
+  生成时长，取 4～30 之间的整数，单位为秒。请勿传入 `-1` 或同时设置不同的 `duration` 和 `seconds`。
 </ParamField>
 
 <ParamField body="resolution" type="string" default="720p">
@@ -180,40 +176,6 @@ console.log(await getVideo());
   ],
   "duration": 6,
   "resolution": "1080p",
-  "ratio": "9:16"
-}
-```
-
-## 视频编辑
-
-将原视频的 URL 填入 `video_url.url`，将 `role` 设为 `reference_video`。在提示词中用「视频1」指代原视频，写明要修改和保留的内容。
-
-```json
-{
-  "model": "nodydance-2.6",
-  "content": [
-    {"type": "text", "text": "编辑视频1，把白色纸船改成红色，保持溪流、石桥和镜头运动不变。"},
-    {"type": "video_url", "video_url": {"url": "https://example.com/paper-boat.mp4"}, "role": "reference_video"}
-  ],
-  "duration": 6,
-  "resolution": "720p",
-  "ratio": "9:16"
-}
-```
-
-## 视频延长
-
-将原视频作为 `reference_video` 传入，在提示词中说明延长方向和接下来的画面。
-
-```json
-{
-  "model": "nodydance-2.6",
-  "content": [
-    {"type": "text", "text": "向后延长视频1，纸船漂出桥洞，镜头贴着水面跟随纸船驶入阳光下的溪流。"},
-    {"type": "video_url", "video_url": {"url": "https://example.com/paper-boat.mp4"}, "role": "reference_video"}
-  ],
-  "duration": 8,
-  "resolution": "720p",
   "ratio": "9:16"
 }
 ```
