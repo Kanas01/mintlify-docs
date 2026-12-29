@@ -4,9 +4,7 @@ api: "POST /v2/videos/generations"
 description: "用 nodydance-2.6 生成 4～30 秒的视频。可选择 720p、1080p 或 4k，并通过任务 ID 查询结果。"
 ---
 
-<Note>
-  接入前请用当前密钥[获取模型列表](/api-reference/models/list)，确认 `data[].id` 中包含 `nodydance-2.6`。如果列表中没有该模型，当前密钥暂时无法调用它。
-</Note>
+在[控制台创建 API 密钥](https://nodylink.com/dashboard/keys)时，选择 `nodydance` 分组可享 **4 折**。使用 `默认通道` 的密钥按原价计费。
 
 `nodydance-2.6` 按指定时长直接生成成片。支持 `720p`、`1080p` 和 `4k`。使用 [Nodydance 2.6 Flash](/api-reference/videos/nodydance/nodydance-2-6-flash) 时，请选择 `720p` 或 `1080p`。需要先生成样片再转成正式片时，请使用 [Nodydance 2.5](/api-reference/videos/nodydance/nodydance-2-5#样片模式)。
 
@@ -253,4 +251,15 @@ curl "https://api.nodylink.com/v2/videos/generations/$TASK_ID" \
 
 ## 计费
 
-模型按秒计费，单价取决于分辨率和是否输入参考视频。具体费率见 [模型价格](https://nodylink.com/pricing)。
+按生成视频的时长计费。有参考视频时，每秒单价是同分辨率无参考视频的 2 倍。只输入文字、图片或音频时，按无参考视频计费。
+
+| 分辨率 | 参考视频 | 默认通道（元/秒） | `nodydance`（元/秒） |
+| - | - | -: | -: |
+| 720p | 无 | ¥1.51 | ¥0.604 |
+| 720p | 有 | ¥3.02 | ¥1.208 |
+| 1080p | 无 | ¥3.74 | ¥1.496 |
+| 1080p | 有 | ¥7.48 | ¥2.992 |
+| 4K | 无 | ¥6.03 | ¥2.412 |
+| 4K | 有 | ¥12.06 | ¥4.824 |
+
+任务失败时自动退回预扣费用。最新单价见[模型价格](https://nodylink.com/pricing)。
