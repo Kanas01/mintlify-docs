@@ -1,0 +1,236 @@
+---
+title: "Nodydance 2.6 Flash"
+api: "POST /v2/videos/generations"
+description: "用 nodydance-2.6-flash 生成 4～30 秒的 720p 或 1080p 视频。可用文字、图片、视频和音频作为参考，按生成时长计费。"
+---
+
+使用**默认通道**的 [API 密钥](https://nodylink.com/dashboard/keys)。调用前可[获取模型列表](/api-reference/models/list)，确认 `data[].id` 中包含 `nodydance-2.6-flash`。
+
+把提示词写在 `content` 数组的 `text` 项中。提交后保存响应里的 `id`，用它[查询任务](#查询任务)。当 `status` 为 `SUCCESS` 时，从 `data.task.outputs[0]` 下载成片。
+
+<Warning>
+  Flash 只支持 `720p` 和 `1080p`。提交 `480p` 或 `4k` 会返回 HTTP 400 和 `invalid_resolution`，不会创建任务或扣费。需要 4K 成片时，请使用 [Nodydance 2.6](/api-reference/videos/nodydance/nodydance-2-6)。
+</Warning>
+
+<RequestExample>
+```bash cURL
+curl https://api.nodylink.com/v2/videos/generations \
+  -H "Authorization: Bearer $NODYLINK_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "nodydance-2.6-flash",
+    "content": [
+      {"type": "text", "text": "一只白鹭贴着湖面起飞，翅尖掠过水面，镜头跟随白鹭缓缓升高。"}
+    ],
+    "resolution": "720p",
+    "duration": 5,
+    "ratio": "16:9"
+  }'
+```
+
+```python Python
+import os
+import time
+
+import requests
+
+url = "https://api.nodylink.com/v2/videos/generations"
+headers = {"Authorization": "Bearer " + os.environ["NODYLINK_API_KEY"]}
+payload = {
+    "model": "nodydance-2.6-flash",
+    "content": [
+        {"type": "text", "text": "一只白鹭贴着湖面起飞，翅尖掠过水面，镜头跟随白鹭缓缓升高。"}
+    ],
+    "resolution": "720p",
+    "duration": 5,
+    "ratio": "16:9",
+}
+response = requests.post(url, headers=headers, json=payload, timeout=60)
+response.raise_for_status()
+task_id = response.json()["id"]
+print(task_id)
+
+for _ in range(60):
+    time.sleep(10)
+    response = requests.get(f"{url}/{task_id}", headers=headers, timeout=30)
+    response.raise_for_status()
+    task = response.json()
+    if task["status"] == "SUCCESS":
+        print(task["data"]["task"]["outputs"][0])
+        break
+    if task["status"] == "FAILURE":
+        raise RuntimeError(task.get("fail_reason") or "生成失败")
+else:
+    raise TimeoutError(f"请继续查询原任务 {task_id}")
+```
+
+```javascript Node.js
+import { setTimeout as wait } from "node:timers/promises";
+
+const url = "https://api.nodylink.com/v2/videos/generations";
+const headers = {
+  Authorization: "Bearer " + process.env.NODYLINK_API_KEY,
+  "Content-Type": "application/json",
+};
+const payload = {
+  model: "nodydance-2.6-flash",
+  content: [
+    { type: "text", text: "一只白鹭贴着湖面起飞，翅尖掠过水面，镜头跟随白鹭缓缓升高。" },
+  ],
+  resolution: "720p",
+  duration: 5,
+  ratio: "16:9",
+};
+
+async function request(path, options = {}) {
+  const res = await fetch(path, { headers, ...options, signal: AbortSignal.timeout(60000) });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+const { id } = await request(url, { method: "POST", body: JSON.stringify(payload) });
+console.log(id);
+async function getVideo() {
+  for (let i = 0; i < 60; i++) {
+    await wait(10000);
+    const task = await request(url + "/" + id);
+    if (task.status === "SUCCESS") return task.data.task.outputs[0];
+    if (task.status === "FAILURE") throw new Error(task.fail_reason || "生成失败");
+  }
+  throw new Error("请继续查询原任务 " + id);
+}
+console.log(await getVideo());
+```
+</RequestExample>
+
+<ResponseExample>
+```json 200
+{
+  "id": "task_01M5XZ45R2S3CW9QX6V81HMN26",
+  "task_id": "task_01M5XZ45R2S3CW9QX6V81HMN26",
+  "object": "video",
+  "model": "nodydance-2.6-flash",
+  "status": "queued",
+  "progress": 0,
+  "created_at": 1797680726
+}
+```
+
+```json 400
+{
+  "code": "invalid_resolution",
+  "message": "nodydance-2.6-flash only supports 720p or 1080p",
+  "data": null
+}
+```
+</ResponseExample>
+
+## 鉴权
+
+<ParamField header="Authorization" type="string" required>
+  使用 `Bearer <API Key>`。示例从环境变量 `NODYLINK_API_KEY` 读取密钥。
+</ParamField>
+
+## 请求参数
+
+<ParamField body="model" type="string" required>
+  固定为 `nodydance-2.6-flash`。
+</ParamField>
+
+<ParamField body="content" type="array" required>
+  至少提供一项非空文本。即使只生成文字描述的视频，也要使用 `content`。单独填写顶层 `prompt` 会返回 `invalid_request`。
+
+  | `type` | 内容字段 | 参考素材的 `role` | 数量限制 |
+  | - | - | - | - |
+  | `text` | `text` | 省略 | 至少 1 项 |
+  | `image_url` | `image_url.url` | `reference_image` | 最多 30 张 |
+  | `video_url` | `video_url.url` | `reference_video` | 最多 10 段 |
+  | `audio_url` | `audio_url.url` | `reference_audio` | 最多 10 段 |
+
+  素材请使用可直接访问的 HTTP 或 HTTPS 地址。
+</ParamField>
+
+<ParamField body="resolution" type="string" default="720p">
+  可选 `720p` 或 `1080p`。Flash 不支持样片模式。需要样片时，请使用 [Nodydance 2.5](/api-reference/videos/nodydance/nodydance-2-5#样片模式)。
+</ParamField>
+
+<ParamField body="duration" type="integer" default="5">
+  生成时长，单位为秒，取 4～30 之间的整数。不支持自动时长 `-1`。
+</ParamField>
+
+<ParamField body="ratio" type="string">
+  可选 `16:9`、`9:16`、`1:1`、`4:3`、`3:4` 或 `21:9`。请省略此字段或填写固定比例，不能传 `adaptive`。
+</ParamField>
+
+## 使用参考视频
+
+将 `video_url.url` 换成可直接访问的视频地址。下例使用参考视频中的飞行轨迹，生成 5 秒的 1080p 视频。
+
+```json
+{
+  "model": "nodydance-2.6-flash",
+  "content": [
+    {"type": "text", "text": "沿用视频1中白鹭的飞行轨迹，把场景改为薄雾笼罩的清晨湖面。"},
+    {
+      "type": "video_url",
+      "role": "reference_video",
+      "video_url": {"url": "https://example.com/egret.mp4"}
+    }
+  ],
+  "resolution": "1080p",
+  "duration": 5,
+  "ratio": "16:9"
+}
+```
+
+## 查询任务
+
+使用同一密钥调用 `GET /v2/videos/generations/{task_id}`，将 `{task_id}` 换成提交响应中的 `id`。
+
+```bash
+TASK_ID="替换为提交响应中的 id"
+curl "https://api.nodylink.com/v2/videos/generations/$TASK_ID" \
+  -H "Authorization: Bearer $NODYLINK_API_KEY"
+```
+
+| 查询响应的 `status` | 下一步 |
+| - | - |
+| `NOT_START`、`SUBMITTED`、`QUEUED`、`IN_PROGRESS` | 等待约 10 秒，继续查询原任务 |
+| `SUCCESS` | 从 `data.task.outputs[0]` 读取视频地址并及时下载 |
+| `FAILURE` | 停止轮询，检查 `fail_reason` |
+
+任务成功前，响应可能省略 `data`。本地等待超时后，请继续使用原任务 ID [查询视频任务](/api-reference/videos/task-status)，避免重复提交。
+
+<CodeGroup>
+```json 成功
+{
+  "task_id": "task_01M5XZ45R2S3CW9QX6V81HMN26",
+  "status": "SUCCESS",
+  "progress": "100%",
+  "data": {
+    "task": {
+      "outputs": ["https://cdn.example.com/videos/egret.mp4"]
+    }
+  }
+}
+```
+
+```json 失败
+{
+  "task_id": "task_01M5XZ45R2S3CW9QX6V81HMN26",
+  "status": "FAILURE",
+  "fail_reason": "无法读取参考视频，请检查素材链接。"
+}
+```
+</CodeGroup>
+
+## 计费
+
+按生成时长计费。只输入文字、图片或音频时，使用无视频输入的单价。只要 `content` 包含 `video_url`，就使用有视频输入的单价。
+
+| 分辨率 | 无视频输入 | 有视频输入 |
+| - | - | - |
+| 720p | ¥0.24/秒 | ¥0.48/秒 |
+| 1080p | ¥0.49/秒 | ¥0.98/秒 |
+
+按默认通道单价计算，开头的 5 秒文生视频费用为 ¥1.20，参考视频示例费用为 ¥4.90。任务失败时自动退回预扣费用。最新单价见[模型价格](https://nodylink.com/pricing)。

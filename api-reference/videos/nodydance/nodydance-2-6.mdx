@@ -8,7 +8,7 @@ description: "用 nodydance-2.6 生成 4～30 秒的视频。可选择 720p、10
   接入前请用当前密钥[获取模型列表](/api-reference/models/list)，确认 `data[].id` 中包含 `nodydance-2.6`。如果列表中没有该模型，当前密钥暂时无法调用它。
 </Note>
 
-`nodydance-2.6` 按指定时长直接生成成片。支持 `720p`、`1080p` 和 `4k`。需要先生成样片再转成正式片时，请使用 [Nodydance 2.5](/api-reference/videos/nodydance/nodydance-2-5#样片模式)。
+`nodydance-2.6` 按指定时长直接生成成片。支持 `720p`、`1080p` 和 `4k`。使用 [Nodydance 2.6 Flash](/api-reference/videos/nodydance/nodydance-2-6-flash) 时，请选择 `720p` 或 `1080p`。需要先生成样片再转成正式片时，请使用 [Nodydance 2.5](/api-reference/videos/nodydance/nodydance-2-5#样片模式)。
 
 调用 `POST /v2/videos/generations` 后，保存响应中的 `id` 并用它[查询任务](#查询任务)。当 `status` 为 `SUCCESS` 时，读取 `data.task.outputs[0]`。
 

@@ -12,7 +12,7 @@ description: "查询 Doubao Seedance、Dreamina Seedance、HappyWan、Wan 3.0、
 | - | - | - | - |
 | [HappyWan](/api-reference/videos/wan/happywan)、HappyWan Prime | `output.task_id` | `output.task_status` 为 `SUCCEEDED` | `output.video_url` |
 | Doubao Seedance 2.6 Full、2.6 Flash Full | `id` | `status` 为 `succeeded` | `content.video_url`，响应没有 `data` 层 |
-| [Dreamina Seedance 2.6 Full](/api-reference/videos/dreamina/seedance-2-6-full)、[Nodydance 2.6](/api-reference/videos/nodydance/nodydance-2-6) | `id` | `status` 为 `SUCCESS` | `data.task.outputs[0]` |
+| [Dreamina Seedance 2.6 Full](/api-reference/videos/dreamina/seedance-2-6-full)、[Nodydance 2.6](/api-reference/videos/nodydance/nodydance-2-6)、[Nodydance 2.6 Flash](/api-reference/videos/nodydance/nodydance-2-6-flash) | `id` | `status` 为 `SUCCESS` | `data.task.outputs[0]` |
 | 其他使用 v2 通用格式的模型 | `id` | `status` 为 `SUCCESS` | 见下方 `data` 字段说明 |
 
 - 一般建议每 10 秒查询一次，HappyWan 建议每 15 秒查询一次。
