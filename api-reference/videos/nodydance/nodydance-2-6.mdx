@@ -6,7 +6,7 @@ description: "用 nodydance-2.6 生成 4～30 秒的视频。可选择 720p、10
 
 在[控制台创建 API 密钥](https://nodylink.com/dashboard/keys)时，选择 `nodydance` 分组可享 **4 折**。使用 `默认通道` 的密钥按原价计费。
 
-`nodydance-2.6` 按指定时长直接生成成片。支持 `720p`、`1080p` 和 `4k`。使用 [Nodydance 2.6 Flash](/api-reference/videos/nodydance/nodydance-2-6-flash) 时，请选择 `720p` 或 `1080p`。需要先生成样片再转成正式片时，请使用 [Nodydance 2.5](/api-reference/videos/nodydance/nodydance-2-5#样片模式)。
+`nodydance-2.6` 按指定时长直接生成成片。支持 `720p`、`1080p` 和 `4k`。[Nodydance 2.6 Flash](/api-reference/videos/nodydance/nodydance-2-6-flash) 支持 `480p`、`720p` 和 `1080p`，可直接生成 480p 成片。需要先生成样片再转成正式片时，请使用 [Nodydance 2.5](/api-reference/videos/nodydance/nodydance-2-5#样片模式)。
 
 调用 `POST /v2/videos/generations` 后，保存响应中的 `id` 并用它[查询任务](#查询任务)。当 `status` 为 `SUCCESS` 时，读取 `data.task.outputs[0]`。
 
